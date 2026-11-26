@@ -153,6 +153,9 @@ GameObject:
   - component: {fileID: 2737016359471936996}
   - component: {fileID: 2214528445206639223}
   - component: {fileID: -6899020636364156628}
+  - component: {fileID: 6089072602970053274}
+  - component: {fileID: 36064603884599482}
+  - component: {fileID: 4710523505303334748}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -371,3 +374,57 @@ MonoBehaviour:
   componentsToDisable:
   - {fileID: 2642572085762634728}
   _remoteControllerRoots: []
+--- !u!114 &6089072602970053274
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4673092000413781814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a67b96e196c48e24baf244386874707b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PCObjectGrabber
+  ShowTopMostFoldoutHeaderGroup: 1
+  _playerCamera: {fileID: 5967489656456061762}
+  _maxGrabDistance: 40
+--- !u!114 &36064603884599482
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4673092000413781814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2910cbff92b0bb49815d3ce74d3fb95, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PCSceneNoteTool
+  ShowTopMostFoldoutHeaderGroup: 1
+  _playerCamera: {fileID: 5967489656456061762}
+  _grabber: {fileID: 6089072602970053274}
+  _editorPrefab: {fileID: 8570860742193858088, guid: de064392f5585f341ad8da00a7d7d5b3, type: 3}
+  _font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  _maxPlacementDistance: 40
+  _surfaceOffset: 0.08
+  _submitInterval: 0.5
+  _labelSize: {x: 2.4, y: 0.9}
+  _labelFontSize: 3.5
+--- !u!114 &4710523505303334748
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4673092000413781814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d5308d98b9621a49b83f297602cda33, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PCKeyboardOrbit
+  ShowTopMostFoldoutHeaderGroup: 1
+  _orbitCenter: {x: 0, y: 0, z: 0}
+  _degreesPerSecond: 45
+  _playerCamera: {fileID: 5967489656456061762}
+  _noteTool: {fileID: 36064603884599482}

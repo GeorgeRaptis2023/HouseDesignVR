@@ -3,7 +3,7 @@ using UnityEngine;
 [RequireComponent(typeof(Unity.Netcode.NetworkObject))]
 public class NetworkWallPaintState : Unity.Netcode.NetworkBehaviour
 {
-    public const int WallCount = 4;
+    public int WallCount => _wallSpawner != null ? _wallSpawner.PaintableWalls.Count : 0;
     [SerializeField, Tooltip("Generator for the same deterministic room on each peer.")]
     private SpawnWalls _wallSpawner;
     [SerializeField, Tooltip("Maximum accepted controller-to-wall paint distance.")]
@@ -29,7 +29,7 @@ public class NetworkWallPaintState : Unity.Netcode.NetworkBehaviour
 
     private void OnWallsReady()
     {
-        if (!IsSpawned || _wallSpawner.PaintableWalls.Count != WallCount) return;
+        if (!IsSpawned || WallCount == 0) return;
         if (IsServer && _faceColors.Count == 0)
         {
             for (int wall = 0; wall < WallCount; wall++)
@@ -46,8 +46,9 @@ public class NetworkWallPaintState : Unity.Netcode.NetworkBehaviour
 
     private void ReplayColors()
     {
-        if (_wallSpawner.PaintableWalls.Count != WallCount) return;
-        for (int i = 0; i < _faceColors.Count; i++)
+        if (WallCount == 0) return;
+        int colorCount = Mathf.Min(_faceColors.Count, WallCount * WallFaceMeshUtility.FaceCount);
+        for (int i = 0; i < colorCount; i++)
             _wallSpawner.PaintableWalls[i / WallFaceMeshUtility.FaceCount].ApplyColor(i % WallFaceMeshUtility.FaceCount, _faceColors[i]);
     }
 

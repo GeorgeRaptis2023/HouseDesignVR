@@ -39,12 +39,23 @@ public class SpawnWalls : MonoBehaviour
 
     void Start()
     {
+        int nextWallId = 0;
+        RegisterWall(SpawnCuboid(new Vector3(7.63f, 1.5f, 0f), new Vector3(0.2f, 3f, 15.05f), Quaternion.identity), nextWallId++);
+        RegisterWall(SpawnCuboid(new Vector3(-7.63f, 1.5f, 0f), new Vector3(0.2f, 3f, 15.05f), Quaternion.identity), nextWallId++);
+        RegisterWall(SpawnCuboid(new Vector3(-0.07f, 1.5f, 7.57f), new Vector3(0.2f, 3f, 15.804f), Quaternion.Euler(0f, 90f, 0f)), nextWallId++);
+        RegisterWall(SpawnCuboid(new Vector3(-0.07f, 1.5f, -7.52f), new Vector3(0.2f, 3f, 15.804f), Quaternion.Euler(0f, 90f, 0f)), nextWallId++);
 
-        RegisterWall(SpawnCuboid(new Vector3(0, 1f, 5), new Vector3(10, 5, 0.5f), Quaternion.identity), 0);
-        RegisterWall(SpawnCuboid(new Vector3(0, 1f, -5), new Vector3(10, 5, 0.5f), Quaternion.identity), 1);
-        RegisterWall(SpawnCuboid(new Vector3(5, 1f, 0), new Vector3(0.5f, 5, 10), Quaternion.identity), 2);
-        RegisterWall(SpawnCuboid(new Vector3(-5, 1f, 0), new Vector3(0.5f, 5, 10), Quaternion.identity), 3);
-        SpawnCuboid(new Vector3(0, 3.75f, 0), new Vector3(10.5f, 0.5f, 10.5f), Quaternion.identity, "invisible");
+        // Interior walls
+        RegisterWall(SpawnCuboid(new Vector3(-5.08f, 1.5f, -4.43f), new Vector3(0.2f, 3f, 5.145f), Quaternion.Euler(0f, 90f, 0f)), nextWallId++);
+        RegisterWall(SpawnCuboid(new Vector3(-5.11f, 1.5f, 0f), new Vector3(0.2f, 3f, 4.913f), Quaternion.Euler(0f, 90f, 0f)), nextWallId++);
+        RegisterWall(SpawnCuboid(new Vector3(-2.53f, 1.5f, -0.63f), new Vector3(0.2f, 3f, 1.925f), Quaternion.identity), nextWallId++);
+        RegisterWall(SpawnCuboid(new Vector3(-2.53f, 1.5f, -3.8f), new Vector3(0.2f, 3f, 1.732f), Quaternion.identity), nextWallId++);
+        RegisterWall(SpawnCuboid(new Vector3(-0.23f, 0.75f, -0.55f), new Vector3(0.4f, 1.5f, 4.838f), Quaternion.identity), nextWallId++);
+        RegisterWall(SpawnCuboid(new Vector3(-1.33f, 1.5f, 1.97f), new Vector3(0.2f, 3f, 2.613f), Quaternion.Euler(0f, 90f, 0f)), nextWallId++);
+        RegisterWall(SpawnCuboid(new Vector3(-1.54f, 1.5f, 4.78f), new Vector3(0.2f, 3f, 5.48f), Quaternion.identity), nextWallId++);
+
+        // Ceiling
+        SpawnCuboid(new Vector3(0f, 3.1f, 0f), new Vector3(15.5f, 0.2f, 15.5f), Quaternion.identity, "invisible");
         WallsReady?.Invoke();
     }
 
