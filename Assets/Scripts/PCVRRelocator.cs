@@ -41,7 +41,7 @@ public class PCVRRelocator : Unity.Netcode.NetworkBehaviour
 
     private bool Busy()
     {
-        if ((_noteTool != null && _noteTool.Mode != PCSceneNoteTool.ToolMode.Idle) || ScenePinTool.PCPlacementActive) return true;
+        if (PCFurnitureMenu.IsOpen || (_noteTool != null && _noteTool.Mode != PCSceneNoteTool.ToolMode.Idle) || ScenePinTool.PCPlacementActive) return true;
         var system = UnityEngine.EventSystems.EventSystem.current;
         return system != null && system.currentSelectedGameObject != null && system.currentSelectedGameObject.GetComponent<TMPro.TMP_InputField>() != null;
     }
