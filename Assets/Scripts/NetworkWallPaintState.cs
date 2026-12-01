@@ -42,6 +42,14 @@ public class NetworkWallPaintState : Unity.Netcode.NetworkBehaviour
     private void OnColorsChanged(Unity.Netcode.NetworkListEvent<Color> change)
     {
         ReplayColors();
+        if (change.Type == Unity.Netcode.NetworkListEvent<Color>.EventType.Value && _wallSpawner != null)
+        {
+            int wallIndex = change.Index / WallFaceMeshUtility.FaceCount;
+            if (wallIndex >= 0 && wallIndex < _wallSpawner.PaintableWalls.Count)
+            {
+                SoundEffectsManager.PlayWallPaint(_wallSpawner.PaintableWalls[wallIndex].transform.position);
+            }
+        }
     }
 
     private void ReplayColors()

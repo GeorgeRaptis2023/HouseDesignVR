@@ -32,12 +32,18 @@ public class NetworkUI : MonoBehaviour
             GUILayout.Space(15);
 
             if (GUILayout.Button("Computer", GUILayout.Width(200), GUILayout.Height(50)))
+            {
+                SoundEffectsManager.PlayUIClick();
                 NetworkManager.Singleton.StartHost();
+            }
 
             GUILayout.Space(10);
 
             if (GUILayout.Button("Virtual Reality", GUILayout.Width(200), GUILayout.Height(50)))
+            {
+                SoundEffectsManager.PlayUIClick();
                 NetworkManager.Singleton.StartClient();
+            }
 
             GUILayout.EndArea();
         }

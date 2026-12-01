@@ -78,6 +78,7 @@ public class VRHostTeleport : Unity.Netcode.NetworkBehaviour
         _deadline = 0;
         if (_networkTransform.AuthorityMode == Unity.Netcode.Components.NetworkTransform.AuthorityModes.Server)
             _networkTransform.Teleport(rootPosition, transform.rotation, transform.localScale);
+        if (!IsOwner) SoundEffectsManager.PlayVRTeleport(rootPosition);
         ApplyOwnerRpc(rootPosition, requestId);
     }
 
@@ -91,5 +92,6 @@ public class VRHostTeleport : Unity.Netcode.NetworkBehaviour
             _networkTransform.Teleport(rootPosition, transform.rotation, transform.localScale);
         else transform.position = rootPosition;
         if (controllerEnabled) _controller.enabled = true;
+        SoundEffectsManager.PlayVRTeleport(rootPosition);
     }
 }

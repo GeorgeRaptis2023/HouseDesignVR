@@ -151,6 +151,7 @@ GameObject:
   - component: {fileID: 203622581}
   - component: {fileID: 203622580}
   - component: {fileID: 203622579}
+  - component: {fileID: 203622582}
   m_Layer: 0
   m_Name: Cube
   m_TagString: Untagged
@@ -519,6 +520,24 @@ MonoBehaviour:
   SwitchTransformSpaceWhenParented: 0
   Interpolate: 1
   SlerpPosition: 0
+--- !u!114 &203622582
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 203622571}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1b2c3d4e5f64789a0b1c2d3e4f50003, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NetworkGrabbableAudio
+  _minMoveSpeed: 0.08
+  _maxMoveSpeed: 2.5
+  _volumeSmoothRate: 10
+  _minImpactSpeed: 1.2
+  _maxImpactSpeed: 5
+  _impactCooldown: 0.2
 --- !u!114 &209457935
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2208,6 +2227,7 @@ GameObject:
   - component: {fileID: 2091898067}
   - component: {fileID: 2091898068}
   - component: {fileID: 2091898069}
+  - component: {fileID: 2091898070}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -2296,6 +2316,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpawnWalls
   _wallPaintMaterial: {fileID: 2100000, guid: 0736a8d898723b54ca98a2134b79e470, type: 2}
+--- !u!114 &2091898070
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2091898063}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1b2c3d4e5f64789a0b1c2d3e4f50002, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoundEffectsManager
+  _library: {fileID: 11400000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50200, type: 2}
+  _poolSize: 12
+  _playAmbienceOnStart: 1
+  _ambienceToggleKey: 28
 --- !u!1 &2103104374
 GameObject:
   m_ObjectHideFlags: 0
@@ -2362,7 +2398,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 7f4c9a2e1b8d4053a6e2c1f89d3b5a14, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

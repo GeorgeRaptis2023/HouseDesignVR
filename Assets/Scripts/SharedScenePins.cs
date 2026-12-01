@@ -67,7 +67,14 @@ public class SharedScenePins : Unity.Netcode.NetworkBehaviour
         _pins.Add(new PinRecord { Position = hit.point, Normal = hit.normal, Author = sender });
     }
 
-    private void OnPinsChanged(Unity.Netcode.NetworkListEvent<PinRecord> change) { ReplayPins(); }
+    private void OnPinsChanged(Unity.Netcode.NetworkListEvent<PinRecord> change)
+    {
+        ReplayPins();
+        if (change.Type == Unity.Netcode.NetworkListEvent<PinRecord>.EventType.Add)
+        {
+            SoundEffectsManager.PlayPinPlace(change.Value.Position);
+        }
+    }
     private void ReplayPins()
     {
         if (_pinPrefab == null) return;

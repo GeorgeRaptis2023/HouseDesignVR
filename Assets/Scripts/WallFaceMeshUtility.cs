@@ -7,6 +7,17 @@ public static class WallFaceMeshUtility
 
     public static Mesh Create()
     {
+        return Create(Vector3.one, 1f);
+    }
+
+    public static Mesh Create(Vector3 worldScale, float metersPerTile = 2f)
+    {
+        float tileSize = metersPerTile > 0.0001f ? metersPerTile : 1f;
+        Vector3 absScale = new Vector3(
+            Mathf.Max(Mathf.Abs(worldScale.x), 0.001f),
+            Mathf.Max(Mathf.Abs(worldScale.y), 0.001f),
+            Mathf.Max(Mathf.Abs(worldScale.z), 0.001f));
+
         var vertices = new Vector3[24];
         var normals = new Vector3[24];
         var uvs = new Vector2[24];
@@ -16,6 +27,8 @@ public static class WallFaceMeshUtility
             Vector3 n = Normals[face];
             Vector3 u = Mathf.Abs(n.y) > 0.5f ? Vector3.right : Vector3.Cross(Vector3.up, n);
             Vector3 v = Vector3.Cross(n, u);
+            float uRepeat = Mathf.Abs(Vector3.Dot(u, absScale)) / tileSize;
+            float vRepeat = Mathf.Abs(Vector3.Dot(v, absScale)) / tileSize;
             int start = face * 4;
             vertices[start] = (n - u - v) * 0.5f;
             vertices[start + 1] = (n + u - v) * 0.5f;
@@ -23,9 +36,9 @@ public static class WallFaceMeshUtility
             vertices[start + 3] = (n - u + v) * 0.5f;
             for (int i = 0; i < 4; i++) normals[start + i] = n;
             uvs[start] = Vector2.zero;
-            uvs[start + 1] = Vector2.right;
-            uvs[start + 2] = Vector2.one;
-            uvs[start + 3] = Vector2.up;
+            uvs[start + 1] = new Vector2(uRepeat, 0f);
+            uvs[start + 2] = new Vector2(uRepeat, vRepeat);
+            uvs[start + 3] = new Vector2(0f, vRepeat);
         }
         mesh.vertices = vertices;
         mesh.normals = normals;

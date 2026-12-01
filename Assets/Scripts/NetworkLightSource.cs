@@ -16,6 +16,7 @@ public class NetworkLightSource : Unity.Netcode.NetworkBehaviour
 
     private Light _light;
     private UnityEngine.InputSystem.InputAction _toggleAction;
+    private bool _spawnReady;
 
     public bool IsOn => _light != null && _light.enabled;
 
@@ -42,6 +43,7 @@ public class NetworkLightSource : Unity.Netcode.NetworkBehaviour
         {
             _toggleAction.Enable();
         }
+        _spawnReady = true;
     }
 
     private void OnEnable()
@@ -59,6 +61,7 @@ public class NetworkLightSource : Unity.Netcode.NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        _spawnReady = false;
         _isOn.OnValueChanged -= OnLightStateChanged;
         _toggleAction.Disable();
     }
@@ -85,6 +88,10 @@ public class NetworkLightSource : Unity.Netcode.NetworkBehaviour
     private void OnLightStateChanged(bool previousValue, bool newValue)
     {
         _light.enabled = newValue;
+        if (_spawnReady && previousValue != newValue)
+        {
+            SoundEffectsManager.PlayLightToggle(transform.position);
+        }
     }
 
     public void Activate()

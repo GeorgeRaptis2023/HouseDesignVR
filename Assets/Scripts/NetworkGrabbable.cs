@@ -31,6 +31,9 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
     private Vector3 _vrOffset;
     private Quaternion _vrRotationOffset;
     private bool _originalGravity;
+    private int _lastHolderCount;
+
+    public event System.Action<int, int> HoldersChanged;
 
     private struct GrabTarget
     {
@@ -66,6 +69,8 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
     public override void OnNetworkSpawn()
     {
         NetworkObject.DontDestroyWithOwner = true;
+        _lastHolderCount = _holders.Count;
+        _holders.OnListChanged += OnHoldersListChanged;
         if (IsServer)
         {
             if (OwnerClientId != Unity.Netcode.NetworkManager.ServerClientId) NetworkObject.RemoveOwnership();
@@ -73,6 +78,15 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
             _body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             NetworkManager.OnClientDisconnectCallback += OnClientDisconnected;
         }
+    }
+
+    private void OnHoldersListChanged(Unity.Netcode.NetworkListEvent<ulong> change)
+    {
+        int current = _holders.Count;
+        if (current == _lastHolderCount) return;
+        int previous = _lastHolderCount;
+        _lastHolderCount = current;
+        HoldersChanged?.Invoke(previous, current);
     }
 
     public bool Process(UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor interactor,
@@ -250,6 +264,13 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
 
     public override void OnNetworkDespawn()
     {
+        _holders.OnListChanged -= OnHoldersListChanged;
+        if (_lastHolderCount > 0)
+        {
+            int previous = _lastHolderCount;
+            _lastHolderCount = 0;
+            HoldersChanged?.Invoke(previous, 0);
+        }
         if (IsServer && NetworkManager != null) NetworkManager.OnClientDisconnectCallback -= OnClientDisconnected;
         _targets.Clear();
         _requestPending = false;
