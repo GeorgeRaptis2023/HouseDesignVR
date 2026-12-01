@@ -156,6 +156,9 @@ GameObject:
   - component: {fileID: 6089072602970053274}
   - component: {fileID: 36064603884599482}
   - component: {fileID: 4710523505303334748}
+  - component: {fileID: 8189499594251139687}
+  - component: {fileID: 251914820859890141}
+  - component: {fileID: 3387622035870553308}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -194,7 +197,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4673092000413781814}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -407,7 +410,7 @@ MonoBehaviour:
   _editorPrefab: {fileID: 8570860742193858088, guid: de064392f5585f341ad8da00a7d7d5b3, type: 3}
   _font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   _maxPlacementDistance: 40
-  _surfaceOffset: 0.08
+  _surfaceOffset: 0.3
   _submitInterval: 0.5
   _labelSize: {x: 2.4, y: 0.9}
   _labelFontSize: 3.5
@@ -428,3 +431,63 @@ MonoBehaviour:
   _degreesPerSecond: 45
   _playerCamera: {fileID: 5967489656456061762}
   _noteTool: {fileID: 36064603884599482}
+--- !u!114 &8189499594251139687
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4673092000413781814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47dfcf59f87c58f4e9090a762156004b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SharedScenePins
+  ShowTopMostFoldoutHeaderGroup: 1
+  _pinPrefab: {fileID: 8330746581462076170, guid: 81db502f86a20494da3da3ebac35427c, type: 3}
+  _surfaceOffset: 0.03
+  _pcReach: 40
+  _vrReach: 8
+  _trackingTolerance: 12
+  _minimumInterval: 0.25
+  _maximumPins: 128
+--- !u!114 &251914820859890141
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4673092000413781814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f544b0c3e49009e43bf85fd0ffcec2ce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScenePinTool
+  ShowTopMostFoldoutHeaderGroup: 1
+  _playerCamera: {fileID: 5967489656456061762}
+  _pcGrabber: {fileID: 6089072602970053274}
+  _noteTool: {fileID: 36064603884599482}
+  _wallPainter: {fileID: 0}
+  _rightInteractor: {fileID: 0}
+  _teleportInteractor: {fileID: 0}
+  _pinPrefab: {fileID: 8330746581462076170, guid: 81db502f86a20494da3da3ebac35427c, type: 3}
+  _hintFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+--- !u!114 &3387622035870553308
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4673092000413781814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f18e18789e26c1448b0ffe291d2e3ae, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PCVRRelocator
+  ShowTopMostFoldoutHeaderGroup: 1
+  _playerCamera: {fileID: 5967489656456061762}
+  _grabber: {fileID: 6089072602970053274}
+  _noteTool: {fileID: 36064603884599482}
+  _hintFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  _maxReach: 40
+  _minimumFloorNormal: 0.75

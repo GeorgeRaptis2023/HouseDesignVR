@@ -118,6 +118,8 @@ GameObject:
   - component: {fileID: 9214941323488775346}
   - component: {fileID: 4951831003393894408}
   - component: {fileID: 868217165863921013}
+  - component: {fileID: 339974175420215130}
+  - component: {fileID: 6152061398843718340}
   m_Layer: 2
   m_Name: XR Origin (XR Rig)
   m_TagString: Untagged
@@ -435,6 +437,45 @@ MonoBehaviour:
   _targetStatus: {fileID: 7296962170675236527}
   _trackingOriginTolerance: 12
   _minimumPaintInterval: 0.1
+--- !u!114 &339974175420215130
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1125305931981537070}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f544b0c3e49009e43bf85fd0ffcec2ce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScenePinTool
+  ShowTopMostFoldoutHeaderGroup: 1
+  _playerCamera: {fileID: 4444360693358118710}
+  _pcGrabber: {fileID: 0}
+  _noteTool: {fileID: 0}
+  _wallPainter: {fileID: 868217165863921013}
+  _rightInteractor: {fileID: 1175541046197033970}
+  _teleportInteractor: {fileID: 1089952260182727646}
+  _pinPrefab: {fileID: 8330746581462076170, guid: 81db502f86a20494da3da3ebac35427c, type: 3}
+  _hintFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+--- !u!114 &6152061398843718340
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1125305931981537070}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b17d3b0a66eb9794aa8ebc0acbf1a417, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRHostTeleport
+  ShowTopMostFoldoutHeaderGroup: 1
+  _xrOrigin: {fileID: 2253590762931068754}
+  _clearanceRadius: 0.25
+  _defaultHeight: 1.8
+  _maximumTrackingOffset: 12
+  _requestTimeout: 5
 --- !u!1 &1171924878601957835
 GameObject:
   m_ObjectHideFlags: 0

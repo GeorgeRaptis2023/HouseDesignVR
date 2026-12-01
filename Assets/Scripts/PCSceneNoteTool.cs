@@ -145,7 +145,7 @@ public class PCSceneNoteTool : Unity.Netcode.NetworkBehaviour
         if (_armPending)
         {
             _armPending = false;
-            if (Mode == ToolMode.Idle && !AnotherTextFieldFocused()) BeginPlacement();
+            if (Mode == ToolMode.Idle && !ScenePinTool.PCPlacementActive && !PCVRRelocator.PCPlacementActive && !AnotherTextFieldFocused()) BeginPlacement();
         }
         if (Mode != ToolMode.Idle) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         if (_placeFrame >= 0 && PointerOverUI()) _placeFrame = -1;
