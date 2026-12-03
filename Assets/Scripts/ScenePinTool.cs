@@ -59,7 +59,7 @@ public class ScenePinTool : Unity.Netcode.NetworkBehaviour
             var label = new GameObject("PinHint", typeof(RectTransform)); label.transform.SetParent(_hintRoot.transform, false);
             _hint = label.AddComponent<TMPro.TextMeshProUGUI>(); _hint.font = _hintFont; _hint.fontSize = 18;
             _hint.enableAutoSizing = false; _hint.color = new Color(0.08f,0.12f,0.18f); _hint.raycastTarget = false;
-            _hint.alignment = TMPro.TextAlignmentOptions.Center; _hint.text = "PIN: click a surface.  P / Esc: cancel";
+            _hint.alignment = TMPro.TextAlignmentOptions.Center; _hint.text = "Click to pin or use Esc";
             var rect = _hint.rectTransform; rect.anchorMin = rect.anchorMax = new Vector2(0.5f,1);
             rect.pivot = new Vector2(0.5f,1); rect.anchoredPosition = new Vector2(0,-20); rect.sizeDelta = new Vector2(620,40);
             _hintRoot.SetActive(false);
@@ -75,7 +75,7 @@ public class ScenePinTool : Unity.Netcode.NetworkBehaviour
     private void OnCancel(UnityEngine.InputSystem.InputAction.CallbackContext context) { if (IsPlacing) StopPlacement(); }
     private bool PCTextBusy()
     {
-        if (PCVRRelocator.PCPlacementActive) return true;
+        if (PCFurnitureMenu.IsOpen || PCVRRelocator.PCPlacementActive) return true;
         if (_noteTool != null && _noteTool.Mode != PCSceneNoteTool.ToolMode.Idle) return true;
         var system = UnityEngine.EventSystems.EventSystem.current;
         return system != null && system.currentSelectedGameObject != null &&

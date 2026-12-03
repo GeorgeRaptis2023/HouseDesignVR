@@ -159,6 +159,8 @@ GameObject:
   - component: {fileID: 8189499594251139687}
   - component: {fileID: 251914820859890141}
   - component: {fileID: 3387622035870553308}
+  - component: {fileID: 1042842515225212209}
+  - component: {fileID: 8133614009081173542}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -491,3 +493,37 @@ MonoBehaviour:
   _hintFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   _maxReach: 40
   _minimumFloorNormal: 0.75
+--- !u!114 &1042842515225212209
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4673092000413781814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87da2745ec906b24cbd1bc4781b55390, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FurniturePaletteState
+  ShowTopMostFoldoutHeaderGroup: 1
+  _catalog: {fileID: 11400000, guid: ea24e598941f7874c8f86747a8fa0b18, type: 2}
+  _maximumFurniture: 64
+--- !u!114 &8133614009081173542
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4673092000413781814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 950fb7b945aed6b4c952cc72f44d395d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PCFurnitureMenu
+  ShowTopMostFoldoutHeaderGroup: 1
+  _palette: {fileID: 1042842515225212209}
+  _menuPrefab: {fileID: 7583391534153701296, guid: 8e3f42a597ccaa24b9c34428b6ade294, type: 3}
+  _cardPrefab: {fileID: 7203885274882072049, guid: de60f1db9c4f15d418841d3c53352f76, type: 3}
+  _grabber: {fileID: 6089072602970053274}
+  _orbit: {fileID: 4710523505303334748}
+  _notes: {fileID: 36064603884599482}

@@ -138,14 +138,13 @@ public class PCSceneNoteTool : Unity.Netcode.NetworkBehaviour
 
     private void LateUpdate()
     {
-        BillboardViews();
         if (!IsLocalPC || _editor == null) return;
         if (_grabSuppressed && Mode == ToolMode.Idle && !_mouseDown) RestoreGrab();
         if (_cancelPending) { _cancelPending = false; FinishEditing(); return; }
         if (_armPending)
         {
             _armPending = false;
-            if (Mode == ToolMode.Idle && !ScenePinTool.PCPlacementActive && !PCVRRelocator.PCPlacementActive && !AnotherTextFieldFocused()) BeginPlacement();
+            if (Mode == ToolMode.Idle && !PCFurnitureMenu.IsOpen && !ScenePinTool.PCPlacementActive && !PCVRRelocator.PCPlacementActive && !AnotherTextFieldFocused()) BeginPlacement();
         }
         if (Mode != ToolMode.Idle) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         if (_placeFrame >= 0 && PointerOverUI()) _placeFrame = -1;
@@ -167,7 +166,7 @@ public class PCSceneNoteTool : Unity.Netcode.NetworkBehaviour
                     _panel.SetActive(true);
                     _input.ActivateInputField();
                 }
-                else if (_hint != null) _hint.text = "Click a visible surface to place a note.  Esc: cancel";
+                else if (_hint != null) _hint.text = "Click to place a note or use Esc";
             }
         }
         if (_submitPending)
@@ -198,7 +197,7 @@ public class PCSceneNoteTool : Unity.Netcode.NetworkBehaviour
             _grabber.enabled = false; // Existing OnDisable safely clears and drops only the PC hold.
         }
         Mode = ToolMode.Placing;
-        if (_hint != null) { _hint.text = "Click a surface to place a note.  Esc: cancel"; _hint.gameObject.SetActive(true); }
+        if (_hint != null) { _hint.text = "Click to place a note or use Esc"; _hint.gameObject.SetActive(true); }
     }
 
     private void OnTextChanged(string text)
@@ -217,7 +216,7 @@ public class PCSceneNoteTool : Unity.Netcode.NetworkBehaviour
         if (string.IsNullOrWhiteSpace(clean)) { error = "Write a note first."; return false; }
         if (clean.Length > MaxCharacters) { error = "Maximum 160 characters."; return false; }
         if (Encoding.UTF8.GetByteCount(clean) > new Unity.Collections.FixedString512Bytes().Capacity)
-        { error = "Text is too long in UTF-8. Shorten the note."; return false; }
+        { error = "Shorten the note."; return false; }
         return true;
     }
 
@@ -282,11 +281,14 @@ public class PCSceneNoteTool : Unity.Netcode.NetworkBehaviour
             _backgroundMesh.triangles = new[] { 0,1,2,0,2,3 };
             _backgroundMesh.RecalculateNormals(); _backgroundMesh.RecalculateBounds();
             _backgroundMaterial = new UnityEngine.Material(Shader.Find("Universal Render Pipeline/Unlit"));
-            _backgroundMaterial.SetColor("_BaseColor", new Color(0.04f,0.08f,0.13f,1));
+            _backgroundMaterial.SetColor("_BaseColor", Color.white);
         }
         var root = new GameObject("SceneNote");
         root.transform.SetParent(_viewRoot.transform, false);
         root.transform.position = note.Position + note.Normal * _surfaceOffset;
+        Vector3 facing = -note.Normal.normalized;
+        Vector3 up = Mathf.Abs(Vector3.Dot(facing, Vector3.up)) > 0.99f ? Vector3.forward : Vector3.up;
+        root.transform.rotation = Quaternion.LookRotation(facing, up);
         var background = new GameObject("Background", typeof(MeshFilter), typeof(MeshRenderer));
         background.transform.SetParent(root.transform, false);
         background.transform.localPosition = new Vector3(0,0,0.01f);
@@ -300,7 +302,7 @@ public class PCSceneNoteTool : Unity.Netcode.NetworkBehaviour
         textObject.transform.SetParent(root.transform, false);
         var text = textObject.AddComponent<TMPro.TextMeshPro>();
         text.font = _font; text.fontSize = _labelFontSize; text.enableAutoSizing = false;
-        text.richText = false; text.text = note.Text.ToString(); text.color = Color.white;
+        text.richText = false; text.text = note.Text.ToString(); text.color = Color.black;
         text.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
         text.textWrappingMode = TMPro.TextWrappingModes.Normal;
         text.overflowMode = TMPro.TextOverflowModes.Overflow;

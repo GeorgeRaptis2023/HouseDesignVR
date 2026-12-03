@@ -1,0 +1,1236 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f923c4a3e9757c4ab668cb48583ed1f, type: 3}
+  m_Name: FurnitureCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::FurnitureCatalog
+  _entries:
+  - _id: 44ab6cf1db8d9f745aa57ca233f80b69
+    _displayName: BathTub01
+    _category: Bathroom
+    _spawnPrefab: {fileID: 8208416086056692727, guid: 66bd851e74a42ca4eb3530495f7bc794, type: 3}
+    _previewPrefab: {fileID: 6205478153396567484, guid: 4fcb351e0a2482e43a62d1edc013d7fc, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.5151269, z: -0.00000059604645}
+      m_Extent: {x: 1.4538786, y: 0.5212368, z: 0.66555667}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 03b243ebf72161c4aab2962242bee1f4
+    _displayName: BathTub03
+    _category: Bathroom
+    _spawnPrefab: {fileID: 2951197236513564372, guid: 11df4c7ee02b20d47955a7b6529c5dc5, type: 3}
+    _previewPrefab: {fileID: 8459407276258219516, guid: 29f77a61d7129e441a9e6192f3ef70aa, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.5172463, z: 0.00009548664}
+      m_Extent: {x: 1.4914616, y: 0.51924455, z: 0.6768471}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 981ceac0a357dc84f9cd83f858d8c713
+    _displayName: BathTub05
+    _category: Bathroom
+    _spawnPrefab: {fileID: 6287573193449210371, guid: 374c303dde75b6f4e85695b4a7432061, type: 3}
+    _previewPrefab: {fileID: 2347454678256739527, guid: 419fc9aa937c57e4180d5cc9d1923b7b, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.5680329, z: -0.000000059604645}
+      m_Extent: {x: 1.467491, y: 0.568033, z: 0.7199051}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 524cd460299431d468c3f0b64fe0262f
+    _displayName: BathTub06
+    _category: Bathroom
+    _spawnPrefab: {fileID: 1847361252867944287, guid: c83ae97739f1696449220ecda8fd48b0, type: 3}
+    _previewPrefab: {fileID: 1242115604975566331, guid: b8d10aaed3e6c034fb06cddd61b2c0b3, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.19343603, y: 0.56253326, z: 0.19431973}
+      m_Extent: {x: 1.3200002, y: 0.56253326, z: 1.3199997}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: bccc46b4a49d2874bb05f00a17bf69f7
+    _displayName: ShowerSystem01
+    _category: Bathroom
+    _spawnPrefab: {fileID: 1884226465625132012, guid: 423723ccb7baa414d81b499a3bda42e8, type: 3}
+    _previewPrefab: {fileID: 204033872461804287, guid: 2050c7e266d134d49866bdc59e673413, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.000000029802322, y: 0.98630106, z: -0.5334468}
+      m_Extent: {x: 0.35289243, y: 1.6987808, z: 0.5334468}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: d5ab251e958344a47ab0792356b8fe25
+    _displayName: ShowerSystem03
+    _category: Bathroom
+    _spawnPrefab: {fileID: 1463937969087199174, guid: a3765441149417b489af91630dd087c2, type: 3}
+    _previewPrefab: {fileID: 1440203929652153394, guid: f52118c786074cb4f9bf04eda1ee9143, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.000000029802322, y: 0.99848807, z: -0.5706295}
+      m_Extent: {x: 0.35492337, y: 1.7054995, z: 0.5706295}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 585b2b468ef77d442883c59ab658ad91
+    _displayName: ShowerSystem04
+    _category: Bathroom
+    _spawnPrefab: {fileID: 5159081392308747250, guid: 93cfccf9b11c6bc43ba46533a43c7064, type: 3}
+    _previewPrefab: {fileID: 6644097032869687112, guid: 58191546a0cbb5747afaeb85012c60f1, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.13013798, y: 0.74183786, z: -0.23436472}
+      m_Extent: {x: 0.38074535, y: 1.371618, z: 0.23436478}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: fc5751f996068dc42bb94a258c6eea47
+    _displayName: ShowerSystem05
+    _category: Bathroom
+    _spawnPrefab: {fileID: 3320564324636266091, guid: e7ba4ceee9667f5408aaaf067ad02add, type: 3}
+    _previewPrefab: {fileID: 5603605100685888120, guid: 15277e2331664e7419ee1edcdc36b76c, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.109257296, y: -1.5761675, z: -0.57880163}
+      m_Extent: {x: 0.3492694, y: 1.6522876, z: 0.5788021}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 9bdcb33c2a78d0d49a739f83ed245b35
+    _displayName: TissueHanger01
+    _category: Bathroom
+    _spawnPrefab: {fileID: 367086023590828758, guid: d608689408eae7547b38a6f5191abef9, type: 3}
+    _previewPrefab: {fileID: 4170751380418925331, guid: 237b372c578af1c41a2b93d79bedf60c, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.20814475, y: -0.000000014901161, z: -0.12501699}
+      m_Extent: {x: 0.31374478, y: 0.105600014, z: 0.12501699}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: cd76f15e9f76d2d4cb3db861099e6cea
+    _displayName: TissueHanger02
+    _category: Bathroom
+    _spawnPrefab: {fileID: 2553712742311352611, guid: 8d13966653ab37a48926be9294d65cf9, type: 3}
+    _previewPrefab: {fileID: 8644185709093158109, guid: 73b22a5d71fdccb4cb25217abbf497a2, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 18.95137, y: 0.5959864, z: 47.41662}
+      m_Extent: {x: 0.24723053, y: 0.16282499, z: 0.14932632}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 68016f2cf2a127243aca8ec74c41781b
+    _displayName: TissueHanger06
+    _category: Bathroom
+    _spawnPrefab: {fileID: 4849039776460974254, guid: 7d9435942b01a63428a1c974bd1944c4, type: 3}
+    _previewPrefab: {fileID: 6096648214167711745, guid: 83c899cb9d37ea34397747ac9d32059f, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 22.629045, y: 0.66415924, z: 47.42591}
+      m_Extent: {x: 0.22250748, y: 0.12891811, z: 0.1400299}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: ff506a8977b46694e9080766092ed8a3
+    _displayName: TissueHanger07
+    _category: Bathroom
+    _spawnPrefab: {fileID: 1328065739508769952, guid: c95c9d1fbfb1af346aba448eaf393921, type: 3}
+    _previewPrefab: {fileID: 2022917340576101255, guid: 5f4b7a975b3a6c14387b8e8552efb4ba, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 23.614727, y: 0.63942313, z: 47.395676}
+      m_Extent: {x: 0.2835636, y: 0.1056, z: 0.1702652}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 1d390164e4255da4fa728389b4f1f14e
+    _displayName: Toilet01
+    _category: Bathroom
+    _spawnPrefab: {fileID: 4009752855244797693, guid: ff250f44caa3c0c44b31349bd8760521, type: 3}
+    _previewPrefab: {fileID: 5174146796282637273, guid: 39544682290c4db42908b336227c292b, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.000000029802322, y: 0.8949396, z: -0.09704739}
+      m_Extent: {x: 0.42875898, y: 0.89493966, z: 0.65273106}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 569d4778d1488de478571fb92dd5201e
+    _displayName: Toilet02
+    _category: Bathroom
+    _spawnPrefab: {fileID: 1424184731799415656, guid: 5a2f3b56243185346a44977cc8934724, type: 3}
+    _previewPrefab: {fileID: 8056972911802676174, guid: 74ee0889a3ac0e84fbd0034c16061e92, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.000034421682, y: 0.91048163, z: -0.004806459}
+      m_Extent: {x: 0.37038237, y: 0.90663815, z: 0.7082159}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 7df38236afef9fd4dab40ceef5d8504f
+    _displayName: Toilet06
+    _category: Bathroom
+    _spawnPrefab: {fileID: 6474108844136495057, guid: 9f99850974b59724b8de7465cca4ad0d, type: 3}
+    _previewPrefab: {fileID: 2632682338706782023, guid: 25f71c76e04669146ba836c2ab9f7aa1, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.00037506223, y: 0.722942, z: -0.566005}
+      m_Extent: {x: 0.37875125, y: 1.06341, z: 0.56794083}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: cbecd5d06fbf2ce4bbc56357981ff476
+    _displayName: Toilet07
+    _category: Bathroom
+    _spawnPrefab: {fileID: 4746146157645899733, guid: 8995e40e461c9de4692a4b33c19b261b, type: 3}
+    _previewPrefab: {fileID: 1837447783148109480, guid: 8ac939f9bca850645a59804edd74bfe8, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.02284354, y: 0.9341281, z: 0.042193353}
+      m_Extent: {x: 0.41735262, y: 0.93412817, z: 0.73773116}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 682b33d6b760f1340925b158f60adebe
+    _displayName: TowelHanger01
+    _category: Bathroom
+    _spawnPrefab: {fileID: 5573570931881465036, guid: 84ce8e465b145a74a94ef9c6e79e4de9, type: 3}
+    _previewPrefab: {fileID: 28747342247067553, guid: 788bd7b9fc8c2ff4a883a944539886d1, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.00000011920929, y: -0.000000014901161, z: -0.109212935}
+      m_Extent: {x: 0.8923371, y: 0.06509809, z: 0.109212935}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 446b88296e3dde64d9c3679f8966e757
+    _displayName: TowelHanger04
+    _category: Bathroom
+    _spawnPrefab: {fileID: 6235252420161057747, guid: 116a29cb08da25d4ca10378777bf140b, type: 3}
+    _previewPrefab: {fileID: 1565408541582998866, guid: 80186aacedb82c14e8bf333b30c1aa7a, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.000000029802322, z: -0.2304939}
+      m_Extent: {x: 0.92568415, y: 0.25038663, z: 0.230494}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 47e9d851a9ceda14da77e6d9c9fd0028
+    _displayName: TowelHanger06
+    _category: Bathroom
+    _spawnPrefab: {fileID: 5555351698705651810, guid: 01aff9ba2dedfdf4599095d1eecea1f1, type: 3}
+    _previewPrefab: {fileID: 7725243844539647119, guid: 68746019bd809314bb3e0abd28e2e8fb, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.00000023841858, y: -0.26136798, z: -0.08161386}
+      m_Extent: {x: 0.30252427, y: 0.33066785, z: 0.08161392}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: d6b3027b10181174285683d901c6869c
+    _displayName: TowelHanger07
+    _category: Bathroom
+    _spawnPrefab: {fileID: 7782902502617277465, guid: 63f3b774c4a1a8e419b28dd280723e33, type: 3}
+    _previewPrefab: {fileID: 1047477113067970525, guid: 6deb026ed5486da4182355cd3534811b, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: -0.07033706, z: -0.21300262}
+      m_Extent: {x: 0.92720866, y: 0.14417455, z: 0.21300268}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 6fbaee036fe391c459651218c11422f2
+    _displayName: WashBasin02
+    _category: Bathroom
+    _spawnPrefab: {fileID: 8348903577203660156, guid: a8a9c93c7f6d7f24e82c0a7662080b8b, type: 3}
+    _previewPrefab: {fileID: 3942564883525440411, guid: 4434995e97a24944398d64cf3fb035f3, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.000000059604645, y: 0.33741766, z: 0.000000059604645}
+      m_Extent: {x: 0.77178645, y: 0.3381244, z: 0.7717862}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 182b71f7a2fdaf44d9ba452feadf84d2
+    _displayName: WashBasin03
+    _category: Bathroom
+    _spawnPrefab: {fileID: 2818664432638077345, guid: de8c1649247f1ec489817a8176c63be9, type: 3}
+    _previewPrefab: {fileID: 4820470554157264746, guid: 955b2622aeedac645a490f89cbdfc87e, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.00000017881393, y: 0.35888842, z: 0.06405568}
+      m_Extent: {x: 0.6516162, y: 0.35865065, z: 0.5698657}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 2b342fb8527e9554aaebd04901e04965
+    _displayName: WashBasin05
+    _category: Bathroom
+    _spawnPrefab: {fileID: 7898471963210578168, guid: c072bcaf627f6a840a27b8e6c7e3bf93, type: 3}
+    _previewPrefab: {fileID: 268073236221386844, guid: b8ac8ef4855898e40b7e2cfa6feb6fed, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.00000047683716, y: 0.46119353, z: 0.07358599}
+      m_Extent: {x: 0.5735327, y: 0.47270727, z: 0.6471182}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: d6a9da203f8613745af6e3d0e3c20d2c
+    _displayName: WashBasin07
+    _category: Bathroom
+    _spawnPrefab: {fileID: 53276051517028482, guid: 76da147c46d28a54e84e09c06522ec9f, type: 3}
+    _previewPrefab: {fileID: 8189670856488823173, guid: 4a79a54512a613a4dad695515121626e, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.00000011920929, y: 1.181817, z: -0.060718864}
+      m_Extent: {x: 0.690158, y: 1.1868088, z: 0.4927279}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: feb6bc12e0b2f7d4091d8cffd0c3f20b
+    _displayName: Bed01
+    _category: Beds
+    _spawnPrefab: {fileID: 8557139410589144969, guid: 1fa7cd51b6908c34bb651461730fb512, type: 3}
+    _previewPrefab: {fileID: 4186466852593675493, guid: ade8e629111c6ae4a95ba94b95d584a3, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.003955722, y: 1.1157362, z: -0.00058579445}
+      m_Extent: {x: 1.3282824, y: 1.1157365, z: 2.466318}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 411108a3eb13299419b5edda27f2154a
+    _displayName: Bed05
+    _category: Beds
+    _spawnPrefab: {fileID: 4682588276161216786, guid: 407cc9749643e444db04b67153126615, type: 3}
+    _previewPrefab: {fileID: 4948581338185361999, guid: f78cd645e19b6b94e831f303cb281186, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.0030280352, y: 1.1157355, z: 0.00000023841858}
+      m_Extent: {x: 1.406096, y: 1.1157358, z: 2.4669082}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 80c8563b958abc04993f8d3e79cbdc67
+    _displayName: Bed24
+    _category: Beds
+    _spawnPrefab: {fileID: 247666494013176172, guid: 7a2741b1b8cb1e9499e1e68d894c2f9b, type: 3}
+    _previewPrefab: {fileID: 7697491776409153288, guid: 3b1c11e1a6b3028489dd4e3386f64db0, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.3616476, y: 1.862883, z: -0.0000014305115}
+      m_Extent: {x: 1.6624081, y: 1.8628832, z: 2.4640403}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 235bbb15fb23b5e47ac0d8875e480d4e
+    _displayName: Bed32
+    _category: Beds
+    _spawnPrefab: {fileID: 432134388564597100, guid: b0aff7ea203277b48b571f0b52c9293d, type: 3}
+    _previewPrefab: {fileID: 6526072579150353139, guid: 3601291068b46a74c93d854f1e6ed9ad, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.021824598, y: 2.5604866, z: 0.00000071525574}
+      m_Extent: {x: 2.5835228, y: 2.5604868, z: 2.873681}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: cc342d3e154b128409bfc79944995b6d
+    _displayName: Bed33
+    _category: Beds
+    _spawnPrefab: {fileID: 4231469635325649508, guid: 84ddd9db88a855a43823995a9efe447f, type: 3}
+    _previewPrefab: {fileID: 6928640898405214409, guid: cbd8a432487c6cf4bb02b5537a94e8ff, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.0000009536743, y: 0.90429777, z: -0.0000013113022}
+      m_Extent: {x: 1.5238934, y: 0.90429795, z: 0.8264678}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 08165ba5540b5374f904eae6aded4b47
+    _displayName: Bed37
+    _category: Beds
+    _spawnPrefab: {fileID: 21477169827743401, guid: 06dc350806c3344449f0ee85a21f93cc, type: 3}
+    _previewPrefab: {fileID: 6978134139154274977, guid: 498ad7f3943f9914e8f7385a669313b6, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.0006687641, y: 0.89979434, z: 0.000000834465}
+      m_Extent: {x: 1.444809, y: 0.89979446, z: 1.4420937}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 03691ab165f38824bbd726af8b45b7bd
+    _displayName: Bed38
+    _category: Beds
+    _spawnPrefab: {fileID: 2629011110939631446, guid: fd5db1bd0aa86fd4fa6c6b8014673a89, type: 3}
+    _previewPrefab: {fileID: 995936198368357930, guid: eaa7741d03968514da0060aac2d4a9d0, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 1.1660379, z: 0.00000011920929}
+      m_Extent: {x: 1.7600089, y: 1.1660382, z: 1.7600086}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: c19257e449268104b859b737c39bdaed
+    _displayName: Bed42
+    _category: Beds
+    _spawnPrefab: {fileID: 8381715066538772372, guid: 467da8a3814a69343bd998e5bc502371, type: 3}
+    _previewPrefab: {fileID: 3019662584043914251, guid: 6a538929809798b48884f547a0835f65, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.00000047683716, y: 0.6681226, z: 0.00000011920929}
+      m_Extent: {x: 3.1712887, y: 0.6681228, z: 1.4363925}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 34c457d01873fd443943e982f8dd49af
+    _displayName: Bed45
+    _category: Beds
+    _spawnPrefab: {fileID: 6418216287695244328, guid: 5e65ddfe17d90ea4cac298852ac8ce25, type: 3}
+    _previewPrefab: {fileID: 5741880846898312575, guid: 9f3c5fea92279624e9ddaf526c828214, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.0005097389, y: 0.56890917, z: -0.000057697296}
+      m_Extent: {x: 2.1483555, y: 0.5689094, z: 2.7883997}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: e0d298f230365bc4bb18e33746de6123
+    _displayName: Chair05
+    _category: Chairs
+    _spawnPrefab: {fileID: 6250626183349813740, guid: 57889e9790797f84ea9a9aaae1d1987a, type: 3}
+    _previewPrefab: {fileID: 3783248101004658204, guid: d858dc6c178b16447b483b98353e95aa, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.9965406, z: 0.031485796}
+      m_Extent: {x: 0.46459138, y: 0.99654067, z: 0.5675758}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 152ec74fb9851ef4caf87723e5a048c4
+    _displayName: Chair26
+    _category: Chairs
+    _spawnPrefab: {fileID: 8666084518602000766, guid: 119a2d20c5f98d24589118d6f2b08b63, type: 3}
+    _previewPrefab: {fileID: 2732812850069583983, guid: e3fce3ed10d02f146a1f11d972231461, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.000000059604645, y: 1.0302023, z: 0.01979673}
+      m_Extent: {x: 0.7124359, y: 1.0321491, z: 0.6375073}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: fece71a7eef3a0b408e17c52646f6665
+    _displayName: Chair35
+    _category: Chairs
+    _spawnPrefab: {fileID: 4674141219213786308, guid: 7d3f8b2e6469e0e408fc20bb16dde3a0, type: 3}
+    _previewPrefab: {fileID: 3744785930410853770, guid: f808e72ecc194db4a874284686aa8560, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.0013732314, y: 1.3385085, z: 0.020334959}
+      m_Extent: {x: 0.8175775, y: 1.3460386, z: 0.80071497}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: eafcc285ab1da13449451f968c1ea2e1
+    _displayName: Chair43
+    _category: Chairs
+    _spawnPrefab: {fileID: 131098717668562040, guid: 1f4143a0e1dc8574391d7a55e8d21925, type: 3}
+    _previewPrefab: {fileID: 7755228920757151198, guid: 27cfc1a38e589b94180e511ce0f4893d, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.00000014901161, y: 0.8613501, z: -0.011695862}
+      m_Extent: {x: 0.42776373, y: 0.8613502, z: 0.43945956}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 097bd7925c5b868429cf338627c6eb2f
+    _displayName: Chair44
+    _category: Chairs
+    _spawnPrefab: {fileID: 7484872242203656930, guid: 90e0f03bef462ee4986085c435f6bba5, type: 3}
+    _previewPrefab: {fileID: 7498377948851492014, guid: 2721d9e4bc691024eae91afd38e7c04b, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.9173803, z: 0.0959329}
+      m_Extent: {x: 0.7253601, y: 0.9186097, z: 0.8441904}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 8305f1152890bc847865923e1e39533e
+    _displayName: Chair48
+    _category: Chairs
+    _spawnPrefab: {fileID: 8551131851170715585, guid: 90d2b5c8cee7b844092018c2b498f361, type: 3}
+    _previewPrefab: {fileID: 5445684026431746866, guid: c0e3aab351f9757449bf475c1cbdd853, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.009793758, y: 0.41867307, z: -0.031506956}
+      m_Extent: {x: 0.98509896, y: 0.4394994, z: 0.99708635}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 03e57b7761461be438fe4925c41b22cd
+    _displayName: Chair49
+    _category: Chairs
+    _spawnPrefab: {fileID: 7213708270905887217, guid: e5d98af920c95d54ba9b186db0a0398a, type: 3}
+    _previewPrefab: {fileID: 3321746306137762242, guid: 0312778026ece3d4a8acd078e82c4b2c, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.00000047683716, y: 1.3309804, z: 0.15560985}
+      m_Extent: {x: 1.1728301, y: 1.3309805, z: 1.0224342}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 132f83764bd80744380aaacd5d0f57f1
+    _displayName: Chair50
+    _category: Chairs
+    _spawnPrefab: {fileID: 7687805589937916309, guid: 5002b4315056a5b4182e834262236245, type: 3}
+    _previewPrefab: {fileID: 4051289898653846490, guid: 62d7119f37ee49b4ea11e51319e8edf7, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 1.4094507, z: 0.079850316}
+      m_Extent: {x: 1.0397388, y: 1.4094508, z: 1.0348526}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 7f5394977e9021d4a8d54df2f68109ca
+    _displayName: Closet08
+    _category: Closets
+    _spawnPrefab: {fileID: 3365899296203262360, guid: 69423dd240b08b04084b297c65510c8c, type: 3}
+    _previewPrefab: {fileID: 1645425602726621390, guid: e239fc20528309a4795b36f78539b996, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.00000047683716, y: 2.798392, z: 0.00000035762787}
+      m_Extent: {x: 2.135869, y: 2.7983923, z: 0.9781953}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 9aa97823d9d5e06428e0a3a58d4ccab0
+    _displayName: Closet09
+    _category: Closets
+    _spawnPrefab: {fileID: 6945083090055026792, guid: fd653c021a872ac4ca7db4bfd8d61bde, type: 3}
+    _previewPrefab: {fileID: 1025890230299674198, guid: aec28e567e7032a4799b637abeb2dbcd, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.0000009536743, y: 2.798392, z: 0.00000047683716}
+      m_Extent: {x: 2.8272367, y: 2.7983923, z: 0.9781995}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 423fe3884eb097f41a81c823231e772f
+    _displayName: Closet22
+    _category: Closets
+    _spawnPrefab: {fileID: 7352767133743745256, guid: 6d3361cda1714a54e9bfc46c44b94714, type: 3}
+    _previewPrefab: {fileID: 4470204045695272031, guid: 71c11e86f8c949949b62ee49482f90a0, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.00000071525574, y: 2.7983918, z: -0.10454583}
+      m_Extent: {x: 1.4902959, y: 2.7983923, z: 1.0827377}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 1398d45d9ef93774ba37f98c37b91e6c
+    _displayName: Closet30
+    _category: Closets
+    _spawnPrefab: {fileID: 8714283012694133751, guid: b7ea779f7201e8f44a38593096f34750, type: 3}
+    _previewPrefab: {fileID: 6427520411700018747, guid: 91d763dccdb28464a873161ad518735e, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.74463373, y: 2.7983913, z: -0.104543805}
+      m_Extent: {x: 0.74566245, y: 2.7983923, z: 1.0827358}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 439a080bed4725b4994b3b57b61a1394
+    _displayName: Cushion07
+    _category: Cushioins
+    _spawnPrefab: {fileID: 9141180385414850754, guid: fadd646673d6a404398f8e0e5632e3a4, type: 3}
+    _previewPrefab: {fileID: 6124503561287656500, guid: f26dfc8af9ecd404ab84101437f1f677, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.000038057566, y: 0.00004941225, z: 0.12639356}
+      m_Extent: {x: 0.32998934, y: 0.33002323, z: 0.12639359}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 8eb54c96561e08541bdd40574c773449
+    _displayName: Cushion27
+    _category: Cushioins
+    _spawnPrefab: {fileID: 5680051241560583215, guid: c5d976952702e1e49b563fc86ba4f102, type: 3}
+    _previewPrefab: {fileID: 2551922308358427292, guid: 9c5743f2cce8cb74fb6beb629954b95c, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.000039994717, y: 0.000021278858, z: 0.1381115}
+      m_Extent: {x: 0.6166223, y: 0.3332072, z: 0.13858533}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: a921f77d94da81a478e7700b7b1469fd
+    _displayName: Cushion35
+    _category: Cushioins
+    _spawnPrefab: {fileID: 2135465777205127160, guid: 5e0aeae4487720044b4acdad9a559dae, type: 3}
+    _previewPrefab: {fileID: 2910220370682397642, guid: b20e5e4bc4b7e26408cb8d027d54e2a4, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.0000002682209, y: 0.0000005364418, z: 0.08509126}
+      m_Extent: {x: 0.3344001, y: 0.33440012, z: 0.08509132}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 345bb6b9aa7e35a41873778773be228f
+    _displayName: Cushion37
+    _category: Cushioins
+    _spawnPrefab: {fileID: 8905746785844276039, guid: efba39d1030bd8d4bb25f1ac5c6b2e56, type: 3}
+    _previewPrefab: {fileID: 1990985313541726179, guid: 4be817b6edc82f748aa58ed9d5a5b67f, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.42462263, z: -0.000000059604645}
+      m_Extent: {x: 0.13819775, y: 0.4246229, z: 0.13819784}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 04fbe38c8f5338f4abdad2cf59cde335
+    _displayName: Cushion48
+    _category: Cushioins
+    _spawnPrefab: {fileID: 3372323230160096215, guid: ec6d7da592754054abb432a13f87b264, type: 3}
+    _previewPrefab: {fileID: 4709865020343367132, guid: 73c0aff648a23674b8d9ea1e6cc7e523, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.0009291768, y: -0.0006158054, z: 0.0912849}
+      m_Extent: {x: 0.33947614, y: 0.33923933, z: 0.09128493}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 7dbddd155e396a34caf49c32d4acd4cb
+    _displayName: Cushion50
+    _category: Cushioins
+    _spawnPrefab: {fileID: 743865037262814403, guid: 69cbdaedeed672c438b77364b8a14022, type: 3}
+    _previewPrefab: {fileID: 6419260839000753126, guid: 153499fbf8de124428a8940771790008, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.000035852194, y: -0.00009062886, z: 0.085146725}
+      m_Extent: {x: 0.34505796, y: 0.3450621, z: 0.08829841}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 369ca9e12b4431646bb9c47f9b72e0d6
+    _displayName: Drawer02
+    _category: Drawers
+    _spawnPrefab: {fileID: 2493918142568047159, guid: 925bc5fe881a65248ab0b46cd3c96db9, type: 3}
+    _previewPrefab: {fileID: 2626654167381185780, guid: 9c71936c11ff2d14d84068dae5ba49e6, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.00000047683716, y: 0.7302585, z: -0.045218647}
+      m_Extent: {x: 0.582331, y: 0.7302586, z: 0.55239373}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 6f0d8f4b00442bd4d8670637f31b039e
+    _displayName: Drawer12
+    _category: Drawers
+    _spawnPrefab: {fileID: 43700056694918713, guid: 7ddcbc95491f8bb4580180e71023bb76, type: 3}
+    _previewPrefab: {fileID: 549472579007364662, guid: 6fa2c35dba7cdb647b36b6bb6d73cd04, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.9267105, z: -0.004279822}
+      m_Extent: {x: 1.053051, y: 0.9267106, z: 0.4841034}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: d41c0de5fe778504a882e1e82594b27c
+    _displayName: Drawer21
+    _category: Drawers
+    _spawnPrefab: {fileID: 4096580473333170139, guid: 18a2da63e5ef2db439fdec8470ec47ba, type: 3}
+    _previewPrefab: {fileID: 2068880030789831324, guid: 918442950f7a9384ebe78f87f242ff1a, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.00000008940697, y: 0.83422977, z: -0.00000011920929}
+      m_Extent: {x: 0.36960006, y: 0.8342298, z: 0.4633202}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 56264f34f14c7274b82bf4e977590274
+    _displayName: Drawer38
+    _category: Drawers
+    _spawnPrefab: {fileID: 8438637690303214798, guid: 1750883f415e8d245a65d461f61e0515, type: 3}
+    _previewPrefab: {fileID: 665606598796593306, guid: 5da048ace1c6e1e4a8489454e8987446, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.00000011920929, y: 1.1652116, z: 0.000000059604645}
+      m_Extent: {x: 1.7274687, y: 1.1652117, z: 0.6519622}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 7b2e5ed3539a22446b60d3fafcf6774e
+    _displayName: Drawer41
+    _category: Drawers
+    _spawnPrefab: {fileID: 4946459115235323244, guid: a55b9e1d83a97c94db60fb7660ddad69, type: 3}
+    _previewPrefab: {fileID: 1690650830725687661, guid: 99442c37c42fe554aaf8450aac6da68c, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.000000059604645, y: 0.9666543, z: -0.00770247}
+      m_Extent: {x: 0.519241, y: 0.9666543, z: 0.33587337}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 3c5aa765200aecc49851a8a1c0e6617f
+    _displayName: Drawer42
+    _category: Drawers
+    _spawnPrefab: {fileID: 1218161377701399563, guid: 300782714abdde649abb6d580a7ad676, type: 3}
+    _previewPrefab: {fileID: 6243349097062757436, guid: 732002639dd5b7b4684efd05f133b71f, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.000000059604645, y: 0.9666542, z: -0.0077030063}
+      m_Extent: {x: 0.3998155, y: 0.9666542, z: 0.3358739}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: feca3aaf102431e4684de51cc94a2703
+    _displayName: CabinetC01
+    _category: Kitchen
+    _spawnPrefab: {fileID: 1193778485985798187, guid: d3fb31c7fdda8e2459a9f6abcc9f746c, type: 3}
+    _previewPrefab: {fileID: 7280209863942910509, guid: 4a7f9422370373f439fe0587954765b4, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.45728642, y: 1.0085136, z: 0.54326355}
+      m_Extent: {x: 0.46280766, y: 1.0085137, z: 0.66004825}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 3c7aa52bf9d0e734aa6e0b2ce7428bca
+    _displayName: CabinetC02
+    _category: Kitchen
+    _spawnPrefab: {fileID: 2901488727286017587, guid: 6316baa8efec21e4682d37cc3bda77cd, type: 3}
+    _previewPrefab: {fileID: 5257197329381888286, guid: 191384f89cd3cf04eaf588ea1d9cc9f5, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.45728645, y: 1.0085136, z: 0.5432636}
+      m_Extent: {x: 0.46280771, y: 1.0085137, z: 0.6600483}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: a66da34f01a03ad4184a499f300e2370
+    _displayName: CabinetC03
+    _category: Kitchen
+    _spawnPrefab: {fileID: 196643264545129094, guid: e9bd3defb4a78a94890a69ad0951b720, type: 3}
+    _previewPrefab: {fileID: 7334842679091002712, guid: 8763b6ce6b67b6e41b49673f7532fe31, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.46004704, y: 1.0085136, z: 0.54326487}
+      m_Extent: {x: 0.46004704, y: 1.0085137, z: 0.66004694}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: c9cc0fd7cd2140c4c882d298aceb1104
+    _displayName: CabinetC04
+    _category: Kitchen
+    _spawnPrefab: {fileID: 1133006287331509090, guid: ae43aa6238bac074e964e751566cb5a0, type: 3}
+    _previewPrefab: {fileID: 2028174088766850040, guid: 7fb4bb749921f7b45b317b6eaf316364, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.4628065, y: 1.0085136, z: 0.54326487}
+      m_Extent: {x: 0.46280792, y: 1.0085137, z: 0.66004694}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 3f216826fedff464dbde70128ba61050
+    _displayName: CabinetC05
+    _category: Kitchen
+    _spawnPrefab: {fileID: 5357956183734248327, guid: 4ff8aa28251f05b4283d6faa05c2d789, type: 3}
+    _previewPrefab: {fileID: 5964720932220193226, guid: 5bbf490e34da04d4a96e0e5229030005, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.45728642, y: -0.69259, z: 0.5432637}
+      m_Extent: {x: 0.46280766, y: 0.69259024, z: 0.6600481}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: a560709d6f2e753419f9de8e44cd99f0
+    _displayName: CabinetC06
+    _category: Kitchen
+    _spawnPrefab: {fileID: 3051547614825109479, guid: 04be80c5d2b26ca498b38fd33a389426, type: 3}
+    _previewPrefab: {fileID: 5308418920015016967, guid: 93d1609810a66a94484b49a7db03f27f, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.45728645, y: -0.69258994, z: 0.5432634}
+      m_Extent: {x: 0.46280771, y: 0.6925903, z: 0.66004825}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 8466ef95c2e5cde41aabd7eac01db17b
+    _displayName: CabinetC07
+    _category: Kitchen
+    _spawnPrefab: {fileID: 8904604708817612971, guid: 5dd67718791062c46b7a2456997721c9, type: 3}
+    _previewPrefab: {fileID: 4889630776923109546, guid: 820a24a1cebf11649877999d0eee3ad7, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.46004704, y: -0.69259006, z: 0.6016559}
+      m_Extent: {x: 0.46004704, y: 0.6925902, z: 0.6016559}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 1e857d2bff9a97a4f95589e83aadfd4a
+    _displayName: CabinetCCorner01
+    _category: Kitchen
+    _spawnPrefab: {fileID: 3193401847360341793, guid: b5613ea06a1042447b049a7e0633aaa4, type: 3}
+    _previewPrefab: {fileID: 1338567584289486151, guid: bb490f6444d1f1442b638c471a74c1f7, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.85857946, y: 1.0085136, z: 0.34473246}
+      m_Extent: {x: 0.85857946, y: 1.0085137, z: 0.85857934}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: fe11502b5cbec8d479aa6ac4db6c4d01
+    _displayName: CabinetCCorner02
+    _category: Kitchen
+    _spawnPrefab: {fileID: 2903824707848725332, guid: f858b51752fd27f4f85e2a6e3299ed78, type: 3}
+    _previewPrefab: {fileID: 1300555430830241995, guid: a8fcd148770401c4880ebd041efcd17b, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.85857946, y: -0.6925905, z: 0.34473252}
+      m_Extent: {x: 0.85857946, y: 0.69259024, z: 0.8585793}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 49aff6557c8b33449bbf335f9e02fd18
+    _displayName: CabinetC_Sink
+    _category: Kitchen
+    _spawnPrefab: {fileID: 8175417213075150598, guid: 66041d94ff8013c4e8948dc0d223bb32, type: 3}
+    _previewPrefab: {fileID: 8697473732698961771, guid: dc3c04299c2e1f7488147ef40d5f5320, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.92009383, y: 1.0085136, z: 0.5432636}
+      m_Extent: {x: 0.92561513, y: 1.0085137, z: 0.6600483}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 918c439a9060fab4f9e3528d63b999db
+    _displayName: CabinetD01
+    _category: Kitchen
+    _spawnPrefab: {fileID: 424877517347561828, guid: 2b47f7314da58a242aa4a6a95f749190, type: 3}
+    _previewPrefab: {fileID: 4757139394505027181, guid: 0ed59a2cc18e4fe41b818c3f28ee904d, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.4572874, y: 1.0085136, z: 0.5472992}
+      m_Extent: {x: 0.4628078, y: 1.0085137, z: 0.6560125}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: ceca279d94469164b866d7c4cec050aa
+    _displayName: CabinetD02
+    _category: Kitchen
+    _spawnPrefab: {fileID: 8589273493467722563, guid: 84d7933188b9faf4698d22b0d85a215a, type: 3}
+    _previewPrefab: {fileID: 9088967669922210631, guid: fe167351c2a17aa488b9f250bad90310, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.4572874, y: 1.0085136, z: 0.5472993}
+      m_Extent: {x: 0.46280777, y: 1.0085137, z: 0.6560126}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: fcc287e8c143c4342ac4514e9af4b818
+    _displayName: CabinetD03
+    _category: Kitchen
+    _spawnPrefab: {fileID: 1434196848987791760, guid: e1efab66eecfaf545986651505237a8b, type: 3}
+    _previewPrefab: {fileID: 5443344958552430525, guid: c9e457701cfa15b4792cd8fb75378449, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.46004704, y: 1.0085136, z: 0.5472992}
+      m_Extent: {x: 0.46004704, y: 1.0085137, z: 0.6560126}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 9c6110408c6722a43b3c7f5668f7a225
+    _displayName: CabinetD04
+    _category: Kitchen
+    _spawnPrefab: {fileID: 6527624766378914777, guid: 7f8ceb39563f1b44f8cdc991b7786ebe, type: 3}
+    _previewPrefab: {fileID: 2730895518763882564, guid: 67e96a0a4e2ec914c8df998744a2aea6, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.46280754, y: 1.0085136, z: 0.5472992}
+      m_Extent: {x: 0.46280754, y: 1.0085137, z: 0.6560126}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 086451d70f99baf41aacf1a2c725f135
+    _displayName: CabinetD05
+    _category: Kitchen
+    _spawnPrefab: {fileID: 5094564451251965119, guid: d69602634890c0847b1380a9e32d07c9, type: 3}
+    _previewPrefab: {fileID: 1842977172171953947, guid: c4995694e36ab924589b180f935e972d, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.45728743, y: -0.69259, z: 0.54729944}
+      m_Extent: {x: 0.46280783, y: 0.69259024, z: 0.6560124}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 1008f2da0f99b1947bc5230fc01b7b0f
+    _displayName: CabinetD06
+    _category: Kitchen
+    _spawnPrefab: {fileID: 8964545712752188525, guid: aceb3250303ccd24dac998c8878955c3, type: 3}
+    _previewPrefab: {fileID: 1095943404402080860, guid: 57461596e7df5274aa438033450a0d53, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.45728746, y: -0.69258994, z: 0.54729927}
+      m_Extent: {x: 0.46280783, y: 0.6925903, z: 0.65601265}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: b3d1518368a120846ae0f460c0309af0
+    _displayName: CabinetD07
+    _category: Kitchen
+    _spawnPrefab: {fileID: 1871011895963007957, guid: fb42f3914f4cdfe49969631af80c0d80, type: 3}
+    _previewPrefab: {fileID: 1098847410664122527, guid: ddd00688e808d53439e12ed8df03d794, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.46004704, y: -0.69259006, z: 0.6016559}
+      m_Extent: {x: 0.46004704, y: 0.6925902, z: 0.6016559}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 94f364f06a7deb94b997c72903331e97
+    _displayName: CabinetDCorner01
+    _category: Kitchen
+    _spawnPrefab: {fileID: 7621708125246688053, guid: 1ce42284916787342932df346dafce9e, type: 3}
+    _previewPrefab: {fileID: 6126821604657847844, guid: be6ccbf3c6b5bce4680d8924ba44510c, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.85857946, y: 1.0085136, z: 0.34473246}
+      m_Extent: {x: 0.85857946, y: 1.0085137, z: 0.85857934}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 85a2c0b3024206546a7db58ece4e8a72
+    _displayName: CabinetDCorner02
+    _category: Kitchen
+    _spawnPrefab: {fileID: 670453994483740485, guid: 752325b83251de344bc3d511c0077466, type: 3}
+    _previewPrefab: {fileID: 5659271843838582986, guid: 009879b1026f68140b8d3650de973c48, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.85857946, y: -0.6925905, z: 0.34473252}
+      m_Extent: {x: 0.85857946, y: 0.69259024, z: 0.8585793}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: eb8409df58e0b7543bd52bb75635dbaa
+    _displayName: CabinetD_Sink
+    _category: Kitchen
+    _spawnPrefab: {fileID: 9074491056756516173, guid: fde58cd6f0a88cf43a83f5c865ed7d96, type: 3}
+    _previewPrefab: {fileID: 9021816694038321350, guid: e86cfdb879fdb1343ae7202ae15017c1, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.92009383, y: 1.0085136, z: 0.5472992}
+      m_Extent: {x: 0.92561513, y: 1.0085137, z: 0.6560125}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: e2fa1db6b9c2c8143b2faf724b0bd43a
+    _displayName: CabinetE01
+    _category: Kitchen
+    _spawnPrefab: {fileID: 3245098569495261448, guid: 3437dc72f3ac7f64d89cd181fe891feb, type: 3}
+    _previewPrefab: {fileID: 2696529737714828941, guid: a26b91e729b50d644b7d515b51ffed4c, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.4572874, y: 1.0085136, z: 0.5472992}
+      m_Extent: {x: 0.4628078, y: 1.0085137, z: 0.6560125}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 4c1a1b7e5ade1474f940fe9a8958bf69
+    _displayName: CabinetE02
+    _category: Kitchen
+    _spawnPrefab: {fileID: 756171231912823671, guid: dbad087db1c5a2d499e6eeeae31b76b1, type: 3}
+    _previewPrefab: {fileID: 4639915953534063338, guid: 97ce88173e01af6488334617523e8214, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.4572874, y: 1.0085136, z: 0.5472993}
+      m_Extent: {x: 0.46280777, y: 1.0085137, z: 0.6560126}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: ccd6c6292aa459e44ad9558063548c5f
+    _displayName: CabinetE03
+    _category: Kitchen
+    _spawnPrefab: {fileID: 3695500013648830247, guid: 6c8d55a59d3c3d140afb4b9b8f02c982, type: 3}
+    _previewPrefab: {fileID: 5482579336205959746, guid: bc1b2833af08a1e4d90f5c6054e89e34, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.46004704, y: 1.0085136, z: 0.5472992}
+      m_Extent: {x: 0.46004704, y: 1.0085137, z: 0.6560126}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 6fcd30bdbae1ac245917ab3a0f196aeb
+    _displayName: CabinetE04
+    _category: Kitchen
+    _spawnPrefab: {fileID: 6691807850502634497, guid: 208b6c052985cf64cbcb6c134bf75210, type: 3}
+    _previewPrefab: {fileID: 8658988690357887549, guid: b38faf7993d50844d908db3a807a9462, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.4628065, y: 1.0085136, z: 0.5472992}
+      m_Extent: {x: 0.46280792, y: 1.0085137, z: 0.6560126}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 49307a3d73698dd4389700e4747a2bde
+    _displayName: CabinetE05
+    _category: Kitchen
+    _spawnPrefab: {fileID: 5414055877831944426, guid: b2c5e4403f19d3c4c95e0cd48feced38, type: 3}
+    _previewPrefab: {fileID: 4161880106321589974, guid: bf2cb01d192cf4b4f95e9f90837e280e, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.45728743, y: -0.69259, z: 0.54729944}
+      m_Extent: {x: 0.46280783, y: 0.69259024, z: 0.6560124}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: af7d3504b7a57004bb7540a356e32c8d
+    _displayName: CabinetE06
+    _category: Kitchen
+    _spawnPrefab: {fileID: 5591712594462503445, guid: e1ed5a1da2c14d94eb7ac42934604ef9, type: 3}
+    _previewPrefab: {fileID: 6252181697647318508, guid: d7fd383684f60af4fa1f30d1d4305877, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.45728746, y: -0.69258994, z: 0.54729927}
+      m_Extent: {x: 0.46280783, y: 0.6925903, z: 0.65601265}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 54cfbe16197a63844b39620ee8aae3cc
+    _displayName: CabinetE07
+    _category: Kitchen
+    _spawnPrefab: {fileID: 6775964140032381884, guid: 0cb5aa327dfc5894aa342343c8129801, type: 3}
+    _previewPrefab: {fileID: 2717523588466517420, guid: 45ab24d845d2ebd489d3dc2ca6906cee, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.46004704, y: -0.69259006, z: 0.6016559}
+      m_Extent: {x: 0.46004704, y: 0.6925902, z: 0.6016559}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: d754c98ea35866349a1edf1260f9a689
+    _displayName: CabinetECorner01
+    _category: Kitchen
+    _spawnPrefab: {fileID: 8386865627704954610, guid: c8af7c74dd691264c9b2d51f4706aa06, type: 3}
+    _previewPrefab: {fileID: 5625172066991143236, guid: 0da6ecb2aa671e240a3e0cba668bf47c, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.85857946, y: 1.0085136, z: 0.34473246}
+      m_Extent: {x: 0.85857946, y: 1.0085137, z: 0.85857934}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 0e3364b29a0919b4082b6b49fab7f588
+    _displayName: CabinetECorner02
+    _category: Kitchen
+    _spawnPrefab: {fileID: 5858053411194019194, guid: e48e978e88cf45d45952791b5a5b4207, type: 3}
+    _previewPrefab: {fileID: 8588450090498025936, guid: 4d685d4c068b000449a3c25af130a184, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.85857946, y: -0.6925905, z: 0.34473252}
+      m_Extent: {x: 0.85857946, y: 0.69259024, z: 0.8585793}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 2434c38572d52e7418b398528f0866ff
+    _displayName: CabinetE_Sink
+    _category: Kitchen
+    _spawnPrefab: {fileID: 6521896838438238254, guid: c713ffc30c884e64e8f4296a6afe8dcf, type: 3}
+    _previewPrefab: {fileID: 8159625038917431847, guid: f5b6e4658b57c094cb1b53f518d61078, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.92009383, y: 1.0085136, z: 0.5472992}
+      m_Extent: {x: 0.92561513, y: 1.0085137, z: 0.6560125}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: d57695dc5e4d6b541ad2c5a9c896b917
+    _displayName: CabinetG01
+    _category: Kitchen
+    _spawnPrefab: {fileID: 4683738300214381029, guid: d0a56fa441575e84b875f874d1e1cc1e, type: 3}
+    _previewPrefab: {fileID: 1341477922870940764, guid: 076789a4f79f82f4693509760f7f2add, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.45728642, y: 1.0085136, z: 0.5665464}
+      m_Extent: {x: 0.46280766, y: 1.0085137, z: 0.6367653}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: dbf5d4beed440b64e84a6419194c4e8e
+    _displayName: CabinetG02
+    _category: Kitchen
+    _spawnPrefab: {fileID: 4922674253282175595, guid: 503c5f6b8c737984db7d7f85ad4f47c6, type: 3}
+    _previewPrefab: {fileID: 3671190189349891930, guid: 9a38e6b805292494f9f9a3eaecad3aac, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.45728645, y: 1.0085136, z: 0.56654644}
+      m_Extent: {x: 0.46280771, y: 1.0085137, z: 0.63676536}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: d52c636ba3c84aa46924bdd3e53590ad
+    _displayName: CabinetG03
+    _category: Kitchen
+    _spawnPrefab: {fileID: 4030262160547620341, guid: 3b4ec7eb0ff8ae14088eeca6769038ad, type: 3}
+    _previewPrefab: {fileID: 187054892972960927, guid: ff84ffe351fde98478501774664a0d12, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.46004704, y: 1.0085136, z: 0.5677064}
+      m_Extent: {x: 0.46004704, y: 1.0085137, z: 0.6356054}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 899fe677eb2561d4fac07a53aad6be57
+    _displayName: CabinetG04
+    _category: Kitchen
+    _spawnPrefab: {fileID: 7887969728389638116, guid: cf880cd0d0b66bf4e9fb663e63c6fd70, type: 3}
+    _previewPrefab: {fileID: 3224225841951014845, guid: c6cbaf0ee432574458c67b6b7a79eed8, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.46280754, y: 1.0085136, z: 0.56654644}
+      m_Extent: {x: 0.46280754, y: 1.0085137, z: 0.63676536}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 1d007e8e41200ff41bb826eedf06f6ff
+    _displayName: CabinetG05
+    _category: Kitchen
+    _spawnPrefab: {fileID: 858241537276246362, guid: 4abacfe50b2a8b643b40110f67d12b2a, type: 3}
+    _previewPrefab: {fileID: 2134274065574540143, guid: 8a4ddfc4a9860a04ebdb7ee702bfd6cc, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.45728642, y: -0.69259, z: 0.56654656}
+      m_Extent: {x: 0.46280766, y: 0.69259024, z: 0.63676524}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: a27c9b7396c03eb4fa2da3b443bf8040
+    _displayName: CabinetG06
+    _category: Kitchen
+    _spawnPrefab: {fileID: 9043684013749086486, guid: 8237bdd7d25b1ef4fa204559d78188c6, type: 3}
+    _previewPrefab: {fileID: 7769051098961444577, guid: a7c1f8a0cf4aa5a4888172ab2e26ad74, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.45728645, y: -0.69259, z: 0.5665465}
+      m_Extent: {x: 0.46280771, y: 0.69259024, z: 0.6367653}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 46a6a80f6aec7a242afbadfae948149d
+    _displayName: CabinetG07
+    _category: Kitchen
+    _spawnPrefab: {fileID: 4446194753238789059, guid: ca9cab05bfc503a45ac0c89e46eea76a, type: 3}
+    _previewPrefab: {fileID: 386741100686157627, guid: c24aba54b5f1acc40965f585891bb2fb, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.46004704, y: -0.69259006, z: 0.6016559}
+      m_Extent: {x: 0.46004704, y: 0.6925902, z: 0.6016559}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 66439534740f77548b4a7401823ca5ea
+    _displayName: CabinetGCorner01
+    _category: Kitchen
+    _spawnPrefab: {fileID: 8644381403416825458, guid: b0c7b509dc976b446b962200780b1104, type: 3}
+    _previewPrefab: {fileID: 1153137117812620462, guid: 88fdb2fc0aebeea408cd244d7898fc36, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.85857946, y: 1.0085136, z: 0.34473246}
+      m_Extent: {x: 0.85857946, y: 1.0085137, z: 0.85857934}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 68ab989994cad484eb4bad46572625b7
+    _displayName: CabinetGCorner02
+    _category: Kitchen
+    _spawnPrefab: {fileID: 5171628204433546849, guid: 226d611640bbb96449c5aeabfdbdd0b9, type: 3}
+    _previewPrefab: {fileID: 6461917215990115937, guid: be4bfd448c136814f9399a889a9b0b76, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.85857946, y: -0.6925905, z: 0.34473252}
+      m_Extent: {x: 0.85857946, y: 0.69259024, z: 0.8585793}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: e575cab885e18d543a480d6e7724283f
+    _displayName: CabinetG_Sink
+    _category: Kitchen
+    _spawnPrefab: {fileID: 8979738324708919466, guid: 8725dfbb02e5b494d96652c5fe2d0ffb, type: 3}
+    _previewPrefab: {fileID: 2087321572918850910, guid: 88308e352022b9446a1e32cce536f9df, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.920097, y: 1.0085136, z: 0.5665464}
+      m_Extent: {x: 0.9256183, y: 1.0085137, z: 0.6367653}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: b47d2e27a88dd4d4980f333390e1624f
+    _displayName: MicrowaveOven02
+    _category: Kitchen
+    _spawnPrefab: {fileID: 8916561622566565955, guid: f2fb81aa8596d8f4d90438ae9bda7e5c, type: 3}
+    _previewPrefab: {fileID: 6985961267113080100, guid: 3c125341072ccbc4a99229a936da3faa, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.00000011920929, y: 0.36863965, z: -0.052057415}
+      m_Extent: {x: 0.5895583, y: 0.3693835, z: 0.49449095}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 82009cbcd4a30b24695e8c8c9e1e7d51
+    _displayName: MicrowaveOven03
+    _category: Kitchen
+    _spawnPrefab: {fileID: 4493809211237766227, guid: eeb17df183b8e854a8fa46253a2bdf40, type: 3}
+    _previewPrefab: {fileID: 7689592254345255992, guid: c25522f88d7182f4a9e3f367c6085b0d, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.000000059604645, y: 0.34236208, z: -0.08772233}
+      m_Extent: {x: 0.5773396, y: 0.34236214, z: 0.48495778}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 74fb55dc3f6e1bb4c86086a5b4811da1
+    _displayName: MicrowaveOven06
+    _category: Kitchen
+    _spawnPrefab: {fileID: 1626059057312182141, guid: d2b4273b964617d4b9617bd3a5ba7117, type: 3}
+    _previewPrefab: {fileID: 2135095102926969082, guid: dedf159263ae62d4eba0f6e2fbdc529f, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.36645696, z: -0.061370432}
+      m_Extent: {x: 0.62944376, y: 0.36739403, z: 0.47886193}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 9aefece49c632a84386617e1f6363ba5
+    _displayName: MicrowaveOven07
+    _category: Kitchen
+    _spawnPrefab: {fileID: 9036768905727279189, guid: c0d524ba4941f3048a29d3cef8ebcc6e, type: 3}
+    _previewPrefab: {fileID: 3252352633293822462, guid: c267f9ea939f89f40841de6be0e4bb39, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.36645696, z: -0.06361365}
+      m_Extent: {x: 0.62944376, y: 0.36739403, z: 0.48110515}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 63f019662ffaaba4caf7a6132ee3b7af
+    _displayName: Refrigerator01
+    _category: Kitchen
+    _spawnPrefab: {fileID: 4393916846579663889, guid: 4e0c265180f8df742b28436279de73f7, type: 3}
+    _previewPrefab: {fileID: 798614240757239439, guid: 5286160d7205a7d44a52aeafd21cccc7, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 1.9146711, z: -0.09872395}
+      m_Extent: {x: 0.8924805, y: 1.9146712, z: 0.94776493}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: e7b798f3214e48848ae8607c68f39241
+    _displayName: Refrigerator03
+    _category: Kitchen
+    _spawnPrefab: {fileID: 6272234345082794650, guid: a81c208730bb4b647b2b5ae2ad6b88ce, type: 3}
+    _previewPrefab: {fileID: 3674001046824617472, guid: 2a4cc7bde81c44a4b855c101be0f0b1f, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.00000023841858, y: 2.039378, z: -0.09894657}
+      m_Extent: {x: 1.0215552, y: 2.0393782, z: 1.021555}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: cc124287877ca7744a52425119fdf061
+    _displayName: Refrigerator04
+    _category: Kitchen
+    _spawnPrefab: {fileID: 2284795957629193354, guid: ff4442dd73b8d4d41b1284aec58250d5, type: 3}
+    _previewPrefab: {fileID: 1628884741506236628, guid: c5a29329073590d4c9c7fed279394473, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.00000035762787, y: 2.0393782, z: -0.09894633}
+      m_Extent: {x: 1.0215561, y: 2.0393782, z: 1.0215552}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: e073010eff8990e469a4f81512cd43c1
+    _displayName: Refrigerator06
+    _category: Kitchen
+    _spawnPrefab: {fileID: 6271080858889976579, guid: 05286a8ee6dcb2e4cbbb0cb3f6013f80, type: 3}
+    _previewPrefab: {fileID: 8443643326406258240, guid: a3b2d2f49fa9c26459c664cf738c3d5f, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 2.0393782, z: -0.159168}
+      m_Extent: {x: 1.021556, y: 2.0393782, z: 1.0817769}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 9f0b6996bd8296e4985bab0d635dbdb6
+    _displayName: Sink01
+    _category: Kitchen
+    _spawnPrefab: {fileID: 6762798168467188896, guid: c5d6ad8380df1a04494d37b54c35d7eb, type: 3}
+    _previewPrefab: {fileID: 6610945634754877607, guid: e67a651dd24ff37459d4b8cca33e2692, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.06940335, y: -0.56264436, z: 0.00000014901161}
+      m_Extent: {x: 0.7785624, y: 1.1923784, z: 0.49817273}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 0268afc96093ff841aecc201cad6dab0
+    _displayName: Sink02
+    _category: Kitchen
+    _spawnPrefab: {fileID: 3267976402694664886, guid: 401b1016f92309c46bdffa9ad2ff52f2, type: 3}
+    _previewPrefab: {fileID: 7595681809661598558, guid: 49c920f3fe2476449b57f239fc70fae3, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.445718, y: -0.509151, z: 0.00000008940697}
+      m_Extent: {x: 1.039159, y: 1.2458715, z: 0.49817267}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 4ae539fb770c5994bb2b53c1dda1ca1f
+    _displayName: Sink03
+    _category: Kitchen
+    _spawnPrefab: {fileID: 8302996023826230051, guid: 575ff2d05376b08488c6201d33a36297, type: 3}
+    _previewPrefab: {fileID: 4059211478290796180, guid: 9e236dfd900c75444962f180a09f0df2, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: -0.6965984, z: 0.00000017881393}
+      m_Extent: {x: 0.7091591, y: 1.0584244, z: 0.4981727}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 75e9598c15fba2941bcd42b4436bf8ec
+    _displayName: Sink07
+    _category: Kitchen
+    _spawnPrefab: {fileID: 354434391025392733, guid: 4cb700a4f2202f746ac021e432d9356d, type: 3}
+    _previewPrefab: {fileID: 7907163552257722398, guid: b41e15f4dbbaec345a9603b66f83d294, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.07313824, y: -0.5190064, z: 0.042221725}
+      m_Extent: {x: 0.7644112, y: 1.2340374, z: 0.46153295}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 7e8fe2dc995805846973e5c953634d39
+    _displayName: Sofa03
+    _category: Sofas
+    _spawnPrefab: {fileID: 4618575443593797273, guid: e59b88114f7235d4496dd301b5024cba, type: 3}
+    _previewPrefab: {fileID: 1868644099793436865, guid: 0149b723756543f4994d28e798d42fa1, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.74017304, z: 0.11682373}
+      m_Extent: {x: 2.376227, y: 0.74017316, z: 0.94530433}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 15a893ac165cae8498a83215657c023f
+    _displayName: Sofa04
+    _category: Sofas
+    _spawnPrefab: {fileID: 7588736628087600767, guid: 8f08cacc961800447809e036f4fce65c, type: 3}
+    _previewPrefab: {fileID: 1138086753013497804, guid: 4f95ec7fb68a2a34a835c2efdd32ed92, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.000002026558, y: 0.74017304, z: 0.11671519}
+      m_Extent: {x: 0.9618647, y: 0.74017316, z: 0.9451958}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 144da6297c34ca943b2455225a7e969a
+    _displayName: Sofa05
+    _category: Sofas
+    _spawnPrefab: {fileID: 835057232235993048, guid: e88d418292034304facc72af229baebe, type: 3}
+    _previewPrefab: {fileID: 4794319564894917947, guid: 4ee77992c64368f4ba1bea2c78a8f096, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.00000923872, y: 0.45819223, z: -0.0032206774}
+      m_Extent: {x: 0.7325598, y: 0.45819235, z: 0.7766628}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: a928a169949e7a54793d490e0f361d42
+    _displayName: Sofa23
+    _category: Sofas
+    _spawnPrefab: {fileID: 328698841625463989, guid: 2035e54073f989a448159b21edeed1bb, type: 3}
+    _previewPrefab: {fileID: 8072538816827424514, guid: a2f2fa0ad6879324ead37115da6e84bd, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 1.097002, z: 0.025945783}
+      m_Extent: {x: 2.3188233, y: 1.097002, z: 0.71089137}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 06fd3791bcb5ceb48852aeafcabba729
+    _displayName: Sofa29
+    _category: Sofas
+    _spawnPrefab: {fileID: 6962190976247020782, guid: cd466b46bfab16e49b93f7668abf4623, type: 3}
+    _previewPrefab: {fileID: 4292999117685826936, guid: 2dada1d087ba71c48a877e8612d847bc, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.0007376671, y: 0.82507116, z: 0.36645782}
+      m_Extent: {x: 2.845042, y: 0.8250713, z: 1.3087406}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 34a664c77bce075428234f64cb69a69e
+    _displayName: Sofa30
+    _category: Sofas
+    _spawnPrefab: {fileID: 2780368198558719552, guid: a34436906c0595f468bc6e48b089b03c, type: 3}
+    _previewPrefab: {fileID: 7243386735604944846, guid: 241b307c67f289a47ab2fbd7290d3035, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.00016355515, y: 0.82747304, z: 0.10530782}
+      m_Extent: {x: 1.002513, y: 0.82747316, z: 1.1707537}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 382bdebba7a4fec4fa2aea294ca05def
+    _displayName: Sofa36
+    _category: Sofas
+    _spawnPrefab: {fileID: 9208679097969700852, guid: c44c1e389d3e7284ca98071d94c0f102, type: 3}
+    _previewPrefab: {fileID: 4521127279811333881, guid: 13c5579b059600245bf94b8654ae3e23, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.89907086, z: -0.014132738}
+      m_Extent: {x: 2.187534, y: 0.899071, z: 0.8976071}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 396fa738e5240d44db7c810eba66ee76
+    _displayName: Sofa37
+    _category: Sofas
+    _spawnPrefab: {fileID: 296363541933426817, guid: b3b39e2c915d45247a7eb0cf306b73c0, type: 3}
+    _previewPrefab: {fileID: 8173808896965597333, guid: 0503b85c1614a2f44bb9c9fe05249e8c, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.00000011920929, y: 0.89907086, z: -0.006667733}
+      m_Extent: {x: 1.2732239, y: 0.899071, z: 0.89758885}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: f4fd2d547aeefb5499be2fad5846ebcd
+    _displayName: Table17
+    _category: Tables
+    _spawnPrefab: {fileID: 6994122928209684414, guid: dc11a89362170e14abe7ac18fcc2d74b, type: 3}
+    _previewPrefab: {fileID: 1328972758384572306, guid: 22ecefd8486dd1640a5bcb5ced15683f, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0.0000042915344, y: 0.7953316, z: -0.000001013279}
+      m_Extent: {x: 1.3179852, y: 0.7953317, z: 0.8136876}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 4783ef57bc8b0994a945085ef979b50c
+    _displayName: Table18
+    _category: Tables
+    _spawnPrefab: {fileID: 5368077235222121600, guid: 3b0b57b81643cf84c902afca7773048d, type: 3}
+    _previewPrefab: {fileID: 2517392126348974279, guid: 2a4da4d793a046f4482f2a0093af88a4, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: -0.0000019073486, y: 0.79515797, z: -0.0000010728836}
+      m_Extent: {x: 1.317985, y: 0.7951581, z: 0.8136877}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 0c8f84d9990d116458abba7c53af304f
+    _displayName: Table38
+    _category: Tables
+    _spawnPrefab: {fileID: 897057432123435168, guid: 7ab96d38fea1832409a7a04622ae7f1c, type: 3}
+    _previewPrefab: {fileID: 5751625812414063194, guid: 6aa0241e583b27543899e6626b9fe6cc, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.427553, z: -0.0029925704}
+      m_Extent: {x: 1.5333625, y: 0.42755306, z: 0.59857434}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: 3cf6a094c1321824b94d2315f31593eb
+    _displayName: Table44
+    _category: Tables
+    _spawnPrefab: {fileID: 1313853128521382804, guid: 240e1fade35287c48b3cd3efcdf37e96, type: 3}
+    _previewPrefab: {fileID: 8175034980374506298, guid: 5d14afb31f8e02d4588627646a7ba979, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.7920758, z: -0.1532383}
+      m_Extent: {x: 1.3272007, y: 0.792076, z: 0.6626388}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  - _id: fa5696b1320396f4e99213e7c3e7e974
+    _displayName: Table50
+    _category: Tables
+    _spawnPrefab: {fileID: 6341030631886660431, guid: dbe7f09ed4a52c64d8111f301a63ce0f, type: 3}
+    _previewPrefab: {fileID: 3066130669342083079, guid: f3ebb721bfe997546b50002a4595b2f4, type: 3}
+    _icon: {fileID: -2976861676016337986, guid: b0791012091097c4f8fb154ac7664759, type: 3}
+    _bounds:
+      m_Center: {x: 0, y: 0.5041969, z: -0.00038969517}
+      m_Extent: {x: 1.2947679, y: 0.505108, z: 1.2943779}
+    _scale: {x: 0.5, y: 0.5, z: 0.5}
+  _version: d057b64f2723ccb63875ca2166045f59
