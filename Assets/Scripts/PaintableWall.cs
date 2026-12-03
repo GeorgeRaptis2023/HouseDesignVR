@@ -3,6 +3,7 @@ using UnityEngine;
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer), typeof(BoxCollider))]
 public class PaintableWall : MonoBehaviour
 {
+    private const float DefaultMetersPerTile = 2f;
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int ColorId = Shader.PropertyToID("_Color");
     private MeshRenderer _renderer;
@@ -22,7 +23,7 @@ public class PaintableWall : MonoBehaviour
     {
         WallId = wallId;
         if (_mesh != null) Destroy(_mesh);
-        _mesh = WallFaceMeshUtility.Create();
+        _mesh = WallFaceMeshUtility.Create(transform.lossyScale, DefaultMetersPerTile);
         GetComponent<MeshFilter>().sharedMesh = _mesh;
         Material baseMaterial = material != null ? material : _renderer.sharedMaterial;
         var slots = new Material[WallFaceMeshUtility.FaceCount];

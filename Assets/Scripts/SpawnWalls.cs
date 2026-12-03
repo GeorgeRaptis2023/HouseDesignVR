@@ -55,7 +55,11 @@ public class SpawnWalls : MonoBehaviour
         RegisterWall(SpawnCuboid(new Vector3(-1.54f, 1.5f, 4.78f), new Vector3(0.2f, 3f, 5.48f), Quaternion.identity), nextWallId++);
 
         // Ceiling
-        SpawnCuboid(new Vector3(0f, 3.1f, 0f), new Vector3(15.5f, 0.2f, 15.5f), Quaternion.identity, "invisible");
+        GameObject ceiling = SpawnCuboid(new Vector3(0f, 3.1f, 0f), new Vector3(15.5f, 0.2f, 15.5f), Quaternion.identity, "invisible");
+        if (_wallPaintMaterial != null && ceiling.TryGetComponent<MeshRenderer>(out var ceilingRenderer))
+        {
+            ceilingRenderer.sharedMaterial = _wallPaintMaterial;
+        }
         WallsReady?.Invoke();
     }
 

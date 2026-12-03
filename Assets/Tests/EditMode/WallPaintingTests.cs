@@ -37,7 +37,7 @@ public class WallPaintingTests
     [Test]
     public void CubeHasSixOutwardFacesAndUnitBounds()
     {
-        var mesh = (Mesh)Type("WallFaceMeshUtility").GetMethod("Create").Invoke(null, null);
+        var mesh = (Mesh)Type("WallFaceMeshUtility").GetMethod("Create", System.Type.EmptyTypes).Invoke(null, null);
         try
         {
             Assert.AreEqual(6, mesh.subMeshCount);
@@ -90,6 +90,24 @@ public class WallPaintingTests
             if (mesh != null) Object.DestroyImmediate(mesh);
             Object.DestroyImmediate(material);
         }
+    }
+
+    [Test]
+    public void ScaledWallMeshTilesUVsInWorldMeters()
+    {
+        var method = Type("WallFaceMeshUtility").GetMethod("Create", new[] { typeof(Vector3), typeof(float) });
+        Assert.IsNotNull(method);
+        var mesh = (Mesh)method.Invoke(null, new object[] { new Vector3(0.2f, 3f, 15f), 2f });
+        try
+        {
+            Assert.AreEqual(6, mesh.subMeshCount);
+            Assert.AreEqual(24, mesh.vertexCount);
+            // Face 0 (+X side): width along Z (15m / 2m = 7.5), height along Y (3m / 2m = 1.5)
+            Assert.AreEqual(new Vector2(7.5f, 1.5f), mesh.uv[2]);
+            // Face 4 (+Z end cap): width along X (0.2m / 2m = 0.1), height along Y (3m / 2m = 1.5)
+            Assert.AreEqual(new Vector2(0.1f, 1.5f), mesh.uv[4 * 4 + 2]);
+        }
+        finally { Object.DestroyImmediate(mesh); }
     }
 
     [Test]

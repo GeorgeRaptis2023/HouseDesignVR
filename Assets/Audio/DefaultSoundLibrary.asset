@@ -1,0 +1,124 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1b2c3d4e5f64789a0b1c2d3e4f50001, type: 3}
+  m_Name: DefaultSoundLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::SoundLibrary
+  objectGrab:
+    clips:
+    - {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50101, type: 3}
+    minVolume: 0.75
+    maxVolume: 0.9
+    minPitch: 0.94
+    maxPitch: 1.06
+    spatialBlend: 0.85
+    minDistance: 2
+    maxDistance: 35
+    cooldown: 0.05
+  objectPlace:
+    clips:
+    - {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50102, type: 3}
+    minVolume: 0.8
+    maxVolume: 0.95
+    minPitch: 0.92
+    maxPitch: 1.04
+    spatialBlend: 0.85
+    minDistance: 2
+    maxDistance: 35
+    cooldown: 0.05
+  objectMoveLoop:
+    clips:
+    - {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50103, type: 3}
+    minVolume: 0.35
+    maxVolume: 0.45
+    minPitch: 0.92
+    maxPitch: 1.08
+    spatialBlend: 0.85
+    minDistance: 2
+    maxDistance: 35
+    cooldown: 0
+  objectImpact:
+    clips:
+    - {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50104, type: 3}
+    minVolume: 0.65
+    maxVolume: 0.85
+    minPitch: 0.9
+    maxPitch: 1.05
+    spatialBlend: 0.85
+    minDistance: 2
+    maxDistance: 35
+    cooldown: 0.12
+  wallPaint:
+    clips:
+    - {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50105, type: 3}
+    minVolume: 0.65
+    maxVolume: 0.8
+    minPitch: 0.92
+    maxPitch: 1.08
+    spatialBlend: 0.85
+    minDistance: 2
+    maxDistance: 35
+    cooldown: 0.08
+  pinPlace:
+    clips:
+    - {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50106, type: 3}
+    minVolume: 0.7
+    maxVolume: 0.85
+    minPitch: 0.95
+    maxPitch: 1.08
+    spatialBlend: 0.85
+    minDistance: 2
+    maxDistance: 35
+    cooldown: 0.05
+  lightToggle:
+    clips:
+    - {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50107, type: 3}
+    minVolume: 0.75
+    maxVolume: 0.9
+    minPitch: 0.96
+    maxPitch: 1.04
+    spatialBlend: 0.85
+    minDistance: 2
+    maxDistance: 35
+    cooldown: 0.05
+  vrTeleport:
+    clips:
+    - {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50108, type: 3}
+    minVolume: 0.65
+    maxVolume: 0.8
+    minPitch: 0.95
+    maxPitch: 1.05
+    spatialBlend: 0.85
+    minDistance: 2
+    maxDistance: 35
+    cooldown: 0.05
+  uiClick:
+    clips:
+    - {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50109, type: 3}
+    minVolume: 0.6
+    maxVolume: 0.7
+    minPitch: 0.98
+    maxPitch: 1.02
+    spatialBlend: 0
+    minDistance: 2
+    maxDistance: 35
+    cooldown: 0.05
+  ambientRoomTone:
+    clips:
+    - {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50110, type: 3}
+    minVolume: 0.08
+    maxVolume: 0.08
+    minPitch: 1
+    maxPitch: 1
+    spatialBlend: 0
+    minDistance: 2
+    maxDistance: 35
+    cooldown: 0
