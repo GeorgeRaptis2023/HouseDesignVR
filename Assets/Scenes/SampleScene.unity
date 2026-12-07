@@ -2303,6 +2303,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a0ce3329e046ab0438d496c8261b1460, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkUI
+  _titleFont: {fileID: 0}
+  _uiFont: {fileID: 0}
+  _menuBackgroundColor: {r: 0.4745098, g: 0.4745098, b: 0.4745098, a: 1}
+  _subtitleColor: {r: 0.95, g: 0.96, b: 0.98, a: 1}
+  _titleLogoOverride: {fileID: 1404028623067837608, guid: 3c494f7af4de64543a263eaacee3c0f4, type: 3}
+  _titleLogoSize: {x: 820, y: 125}
+  _hostButtonOverride: {fileID: 8031626623275845604, guid: 5da05c400bb0afb4680aee1e50abe441, type: 3}
+  _clientButtonOverride: {fileID: -3577939148336893015, guid: cac299edee663e145915b74864567720, type: 3}
+  _roleCardSize: {x: 470, y: 150}
+  _roleCardGap: 414.7
+  _roleCardBottomMargin: 143
+  _subtitleBottomOffset: 99.5
+  _subtitleFontSize: 16.1
 --- !u!114 &2091898069
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2567,3 +2580,4 @@ SceneRoots:
   - {fileID: 4812527281160695134}
   - {fileID: 251333193}
   - {fileID: 1082255812}
+  - {fileID: 203622575}
