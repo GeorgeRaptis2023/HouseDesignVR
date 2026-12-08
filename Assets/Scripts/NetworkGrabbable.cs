@@ -93,6 +93,7 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
         UnityEngine.XR.Interaction.Toolkit.Interactables.IXRSelectInteractable interactable)
     {
         if (!IsSpawned || NetworkManager.LocalClientId == Unity.Netcode.NetworkManager.ServerClientId) return false;
+        if (FurnitureEditSession.Instance != null && FurnitureEditSession.Instance.SelectedObject == gameObject) return false;
         var component = interactor as Component;
         if (component == null) return false;
         var player = component.GetComponentInParent<Unity.Netcode.NetworkObject>();
@@ -211,6 +212,7 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
     private void RequestGrabRpc(bool pc, Vector3 origin, Vector3 direction, Unity.Netcode.RpcParams rpcParams = default)
     {
         ulong sender = rpcParams.Receive.SenderClientId;
+        if (FurnitureEditSession.Instance != null && FurnitureEditSession.Instance.SelectedObject == gameObject) return;
         if (_targets.ContainsKey(sender) || !NetworkManager.ConnectedClients.TryGetValue(sender, out var client) || client.PlayerObject == null) return;
         if (pc != (sender == Unity.Netcode.NetworkManager.ServerClientId) || !IsFinite(origin) || !IsFinite(direction)) return;
         if (Vector3.Distance(origin, client.PlayerObject.transform.position) > _trackingOriginTolerance) return;

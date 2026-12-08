@@ -72,6 +72,8 @@ internal static class FurnitureCatalogBuilder
                     model.transform.localRotation = Quaternion.identity;
 
                     if (!FurniturePrefabTools.TryFit(root, out string error)) throw new System.Exception(error);
+                    var customizer = root.GetComponent<NetworkFurnitureCustomizer>();
+                    if (customizer != null) customizer.SetInitialModelId(guid);
 
                     var box = root.GetComponent<BoxCollider>();
                     Bounds bounds = new Bounds(box.center, box.size);

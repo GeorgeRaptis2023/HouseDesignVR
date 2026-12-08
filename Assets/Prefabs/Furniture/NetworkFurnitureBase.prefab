@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 4323595979348756449}
   - component: {fileID: 486030215079506060}
   - component: {fileID: 486030215079506061}
+  - component: {fileID: 9109358517863756976}
   m_Layer: 0
   m_Name: NetworkFurnitureBase
   m_TagString: Untagged
@@ -278,9 +279,9 @@ MonoBehaviour:
   SyncRotAngleX: 1
   SyncRotAngleY: 1
   SyncRotAngleZ: 1
-  SyncScaleX: 0
-  SyncScaleY: 0
-  SyncScaleZ: 0
+  SyncScaleX: 1
+  SyncScaleY: 1
+  SyncScaleZ: 1
   PositionThreshold: 0.001
   RotAngleThreshold: 0.01
   ScaleThreshold: 0.01
@@ -347,6 +348,31 @@ MonoBehaviour:
   _minImpactSpeed: 1.2
   _maxImpactSpeed: 5
   _impactCooldown: 0.2
+--- !u!114 &9109358517863756976
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 563210720558756154}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b4d7e1f2399ede4ca95ad0f9299e8d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NetworkFurnitureCustomizer
+  ShowTopMostFoldoutHeaderGroup: 1
+  _initialModelId: 
+  _modelRoot: {fileID: 6353527409782941661}
+  _handlePrefab: {fileID: 3722098646189174356, guid: 43c2d3b74debdda4d865fb2cb739f85b, type: 3}
+  _ropeMaterial: {fileID: 2100000, guid: b71b9e78d960ca747b7ef04c8d06bf3c, type: 2}
+  _finishes:
+  - {fileID: 2100000, guid: 56c8047efba0cb54ea7fcbde711ffbf4, type: 2}
+  - {fileID: 2100000, guid: 5668268f2fa2bc046a722d9c4da390bd, type: 2}
+  - {fileID: 2100000, guid: 81e3739f66a785d4bb14f31675365079, type: 2}
+  _restDistance: 0.36
+  _switchDistance: 1.2
+  _handleRadius: 0.045
+  _paintReach: 8
 --- !u!1 &8082056685665826455
 GameObject:
   m_ObjectHideFlags: 0

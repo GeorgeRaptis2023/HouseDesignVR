@@ -11,7 +11,7 @@ public class VRFurnitureCarousel : Unity.Netcode.NetworkBehaviour
     [SerializeField] private ScenePinTool _pinTool;
     [SerializeField] private Behaviour[] _modalControls;
     [SerializeField] private TMPro.TMP_FontAsset _font;
-    [SerializeField] private UnityEngine.Material _validMaterial,_invalidMaterial;
+    [SerializeField] private UnityEngine.Material _validMaterial,_invalidMaterial;// red when invalid placement
     [SerializeField] private float _minimumRadius=0.22f,_previewRatio=0.125f,_reach=8f,_trackingTolerance=12f;
     private UnityEngine.InputSystem.InputAction _toggle,_trigger,_scroll;
     private FurniturePaletteState _palette;
@@ -73,7 +73,8 @@ public class VRFurnitureCarousel : Unity.Netcode.NetworkBehaviour
             var mini=Instantiate(item.PreviewPrefab,_circle.transform);mini.transform.localScale=item.Scale*_previewRatio;_minis.Add(mini);
             var size=Vector3.Scale(item.Bounds.size,item.Scale)*_previewRatio;diameter=Mathf.Max(diameter,Mathf.Max(size.x,size.z));
         }
-        _radius=Mathf.Max(_minimumRadius,_ids.Count>1?diameter/(2f*Mathf.Sin(Mathf.PI/_ids.Count))+0.03f:_minimumRadius);
+        _radius=Mathf.Max(_minimumRadius,_ids.Count>1?diameter/(2f*Mathf.Sin(Mathf.PI/_ids.Count))+0.01f:_minimumRadius);
+        _radius = _radius / 2.5f;
         Highlight();
     }
     private void ClearMinis(){if(_circle!=null){_circle.SetActive(false);Destroy(_circle);}_circle=null;_minis.Clear();}
@@ -134,7 +135,7 @@ public class VRFurnitureCarousel : Unity.Netcode.NetworkBehaviour
             else if(Mathf.Abs(_stick.x)>0.65f && Time.unscaledTimeAsDouble>=_nextScroll){_index=(_index+(_stick.x>0?1:_ids.Count-1))%_ids.Count;_nextScroll=Time.unscaledTimeAsDouble+0.3f;Highlight();}
             float yaw=_rightHand.eulerAngles.y;Quaternion orientation=Quaternion.Euler(0,yaw,0);
             for(int i=0;i<_minis.Count;i++)if(_catalog.TryGet(_ids[i],out var item))
-            {float angle=(i-_index)*Mathf.PI*2/_minis.Count;Vector3 offset=new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*_radius;_minis[i].transform.rotation=orientation;_minis[i].transform.position=_rightHand.position+Vector3.up*0.13f+orientation*offset-orientation*Vector3.Scale(item.Bounds.center,item.Scale)*_previewRatio;}
+            {float angle=(i-_index)*Mathf.PI*2/_minis.Count;Vector3 offset=new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle))*_radius;_minis[i].transform.rotation=orientation;_minis[i].transform.position=_rightHand.position+Vector3.up*0.05f+orientation*offset-orientation*Vector3.Scale(item.Bounds.center,item.Scale)*_previewRatio;}
             if(_triggerFrame>=0 && Time.frameCount>_triggerFrame){_triggerFrame=-1;Choose();}return;
         }
         if(!_catalog.TryGet(_chosen,out var entry)){Close();return;}

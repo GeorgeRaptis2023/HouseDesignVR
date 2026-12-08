@@ -121,6 +121,7 @@ GameObject:
   - component: {fileID: 339974175420215130}
   - component: {fileID: 6152061398843718340}
   - component: {fileID: 4792755019988071224}
+  - component: {fileID: 8418181396012759233}
   m_Layer: 2
   m_Name: XR Origin (XR Rig)
   m_TagString: Untagged
@@ -511,6 +512,25 @@ MonoBehaviour:
   _previewRatio: 0.125
   _reach: 8
   _trackingTolerance: 12
+--- !u!114 &8418181396012759233
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1125305931981537070}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d907ea2b4250b1946ab53b8a9ec66da2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FurnitureHandleInteractor
+  ShowTopMostFoldoutHeaderGroup: 1
+  _camera: {fileID: 4444360693358118710}
+  _pcGrabber: {fileID: 0}
+  _notes: {fileID: 0}
+  _rightHand: {fileID: 2073270363608505561}
+  _rightInteractor: {fileID: 1175541046197033970}
+  _font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
 --- !u!1 &1171924878601957835
 GameObject:
   m_ObjectHideFlags: 0

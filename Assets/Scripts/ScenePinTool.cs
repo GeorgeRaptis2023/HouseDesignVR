@@ -75,7 +75,7 @@ public class ScenePinTool : Unity.Netcode.NetworkBehaviour
     private void OnCancel(UnityEngine.InputSystem.InputAction.CallbackContext context) { if (IsPlacing) StopPlacement(); }
     private bool PCTextBusy()
     {
-        if (PCFurnitureMenu.IsOpen || PCVRRelocator.PCPlacementActive) return true;
+        if (FurnitureHandleInteractor.PCEditingActive || PCFurnitureMenu.IsOpen || PCVRRelocator.PCPlacementActive) return true;
         if (_noteTool != null && _noteTool.Mode != PCSceneNoteTool.ToolMode.Idle) return true;
         var system = UnityEngine.EventSystems.EventSystem.current;
         return system != null && system.currentSelectedGameObject != null &&

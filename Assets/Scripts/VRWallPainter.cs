@@ -20,6 +20,7 @@ public class VRWallPainter : Unity.Netcode.NetworkBehaviour
     private double _nextAllowedServerPaint;
     private bool _subscribed;
     private PaintableWall _targetWall;
+    private NetworkFurnitureCustomizer _targetFurniture;
     private int _targetFace;
     private Vector3 _rayOrigin;
     private Vector3 _rayDirection;
@@ -27,7 +28,7 @@ public class VRWallPainter : Unity.Netcode.NetworkBehaviour
     private UnityEngine.InputSystem.InputAction _paletteToggleAction;
 
     public Color SelectedColor => _selectedColor;
-    public bool HasPaintTarget => _targetWall != null;
+    public bool HasPaintTarget => _targetWall != null || _targetFurniture != null;
 
     private void Awake()
     {
@@ -123,6 +124,7 @@ public class VRWallPainter : Unity.Netcode.NetworkBehaviour
     {
         if (!IsSpawned || !IsOwner || OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId) return;
         _targetWall = null;
+        _targetFurniture = null;
         var state = NetworkWallPaintState.Instance;
         if (!IsBlocked() && state != null && state.IsSpawned)
         {
@@ -132,13 +134,14 @@ public class VRWallPainter : Unity.Netcode.NetworkBehaviour
             if (Physics.Raycast(_rayOrigin, _rayDirection, out RaycastHit hit, state.MaxPaintDistance, ~0, QueryTriggerInteraction.Ignore))
             {
                 _targetWall = hit.collider.GetComponent<PaintableWall>();
+                _targetFurniture = hit.collider.GetComponentInParent<NetworkFurnitureCustomizer>();
                 if (_targetWall != null) _targetFace = _targetWall.FaceFromWorldNormal(hit.normal);
             }
         }
-        bool valid = _targetWall != null;
+        bool valid = _targetWall != null || _targetFurniture != null;
         if (_targetStatus != null && valid != _lastValidTarget)
         {
-            _targetStatus.text = valid ? "TRIGGER TO PAINT" : "AIM AT A WALL";
+            _targetStatus.text = valid ? "TRIGGER TO PAINT" : "AIM AT A WALL OR FURNITURE";
             _targetStatus.color = valid ? new Color(0.4f, 1f, 0.7f) : Color.white;
         }
         _lastValidTarget = valid;
@@ -147,7 +150,8 @@ public class VRWallPainter : Unity.Netcode.NetworkBehaviour
         // Defer to the next frame so UI raycast and press dispatch always finish first.
         if (_pendingFrame < 0 || Time.frameCount <= _pendingFrame) return;
         _pendingFrame = -1;
-        if (valid) PaintFaceRpc(_targetWall.WallId, _targetFace, _selectedColor, _rayOrigin, _rayDirection);
+        if (_targetWall != null) PaintFaceRpc(_targetWall.WallId, _targetFace, _selectedColor, _rayOrigin, _rayDirection);
+        else if (_targetFurniture != null) _targetFurniture.RequestPaint(new Ray(_rayOrigin, _rayDirection), _selectedColor);
     }
 
     [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Server, RequireOwnership = true)]

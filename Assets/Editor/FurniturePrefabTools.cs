@@ -67,6 +67,16 @@ internal static class FurniturePrefabTools
             if (collider != box) { Undo.RecordObject(collider, "Use furniture root collider"); collider.enabled = false; EditorUtility.SetDirty(collider); }
         Undo.RecordObject(grab, "Assign furniture grab collider");
         grab.colliders.Clear(); grab.colliders.Add(box);
+        var customizer = root.GetComponent<NetworkFurnitureCustomizer>();
+        if (customizer != null)
+        {
+            foreach (var transform in root.GetComponentsInChildren<Transform>(true))
+            {
+                string source = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(transform.gameObject);
+                if (!string.IsNullOrEmpty(source) && source.StartsWith("Assets/Furniture Mega Pack/Prefabs/"))
+                { Undo.RecordObject(customizer, "Assign furniture model identity"); customizer.SetInitialModelId(AssetDatabase.AssetPathToGUID(source)); EditorUtility.SetDirty(customizer); break; }
+            }
+        }
         EditorUtility.SetDirty(box); EditorUtility.SetDirty(grab);
         return true;
     }

@@ -41,7 +41,7 @@ public class PCFurnitureMenu : Unity.Netcode.NetworkBehaviour
     private void MouseReleased(UnityEngine.InputSystem.InputAction.CallbackContext c){_mouseHeld=false;}
     private bool Busy()
     {
-        if((_notes!=null && _notes.Mode!=PCSceneNoteTool.ToolMode.Idle) || ScenePinTool.PCPlacementActive || PCVRRelocator.PCPlacementActive)return true;
+        if(FurnitureHandleInteractor.PCEditingActive || (_notes!=null && _notes.Mode!=PCSceneNoteTool.ToolMode.Idle) || ScenePinTool.PCPlacementActive || PCVRRelocator.PCPlacementActive)return true;
         var es=UnityEngine.EventSystems.EventSystem.current;
         return es!=null && es.currentSelectedGameObject!=null && es.currentSelectedGameObject.GetComponent<TMPro.TMP_InputField>()!=null;
     }
