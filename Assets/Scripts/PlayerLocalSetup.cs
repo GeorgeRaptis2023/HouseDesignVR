@@ -43,12 +43,19 @@ public class PlayerLocalSetup : NetworkBehaviour
                 }
             }
 
-            foreach (var controllerRoot in _remoteControllerRoots)
+            var avatarController = GetComponent<VRAvatarController>();
+            bool showRemoteControllers = avatarController == null || !avatarController.HideRemoteControllersWhenAvatarActive;
+            SetRemoteControllersVisible(showRemoteControllers);
+        }
+    }
+
+    public void SetRemoteControllersVisible(bool visible)
+    {
+        foreach (var controllerRoot in _remoteControllerRoots)
+        {
+            if (controllerRoot != null)
             {
-                if (controllerRoot != null)
-                {
-                    controllerRoot.SetActive(true);
-                }
+                controllerRoot.SetActive(visible);
             }
         }
     }

@@ -122,6 +122,10 @@ GameObject:
   - component: {fileID: 6152061398843718340}
   - component: {fileID: 4792755019988071224}
   - component: {fileID: 8418181396012759233}
+  - component: {fileID: 2266989347401404891}
+  - component: {fileID: 1074023214134426856}
+  - component: {fileID: 1113002990903856174}
+  - component: {fileID: 5357889285396794992}
   m_Layer: 2
   m_Name: XR Origin (XR Rig)
   m_TagString: Untagged
@@ -144,6 +148,7 @@ Transform:
   m_Children:
   - {fileID: 4328634980454476377}
   - {fileID: 5977054400915775122}
+  - {fileID: 6579284522721088465}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2253590762931068754
@@ -531,6 +536,86 @@ MonoBehaviour:
   _rightHand: {fileID: 2073270363608505561}
   _rightInteractor: {fileID: 1175541046197033970}
   _font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+--- !u!114 &2266989347401404891
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1125305931981537070}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f77a1f3a3107d9e43a44b1418453c428, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ThreePointXRBodyPoseSource
+  _headTransform: {fileID: 1757257533938563677}
+  _leftHandTransform: {fileID: 7323845109834966284}
+  _rightHandTransform: {fileID: 7059496587259168318}
+  _priority: 10
+--- !u!114 &1074023214134426856
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1125305931981537070}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 683a33def7411884d9f070991206ae01, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRBodyNetworkSync
+  ShowTopMostFoldoutHeaderGroup: 1
+  _cameraOffset: {fileID: 4328634980454476377}
+  _fallbackSource: {fileID: 2266989347401404891}
+  _bodySyncRateHz: 25
+  _remoteInterpolationSpeed: 18
+--- !u!114 &1113002990903856174
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1125305931981537070}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56601089068fd3f4b83b1a85403eb099, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRAvatarController
+  ShowTopMostFoldoutHeaderGroup: 1
+  _avatarPrefab: {fileID: 919132149155446097, guid: fc2496107ccdef94f9f92c03206d8afd, type: 3}
+  _avatarModelSlot: {fileID: 4483264499850725315}
+  _networkSync: {fileID: 1074023214134426856}
+  _localSetup: {fileID: 9214941323488775346}
+  _visibilityMode: 0
+  _hideRemoteControllersWhenAvatarActive: 1
+  _yawDeadzoneDegrees: 22
+  _yawFollowSpeed: 8
+  _autoMatchPlayerHeight: 1
+  _leftHandPositionOffset: {x: 0, y: 0, z: 0}
+  _rightHandPositionOffset: {x: 0, y: 0, z: 0}
+  _leftHandRotationOffset: {x: 0, y: 0, z: 0}
+  _rightHandRotationOffset: {x: 0, y: 0, z: 0}
+--- !u!114 &5357889285396794992
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1125305931981537070}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33ca2161998ab6a4f8f05a2034790480, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MetaQuestBodyPoseSource
+  _enableQuestBodyTracking: 1
+  _useGenerativeLegs: 1
+  _keepXRIHeadAndHandsAuthoritative: 1
+  _cameraOffset: {fileID: 4328634980454476377}
+  _threePointSource: {fileID: 2266989347401404891}
+  _priority: 100
+  _simulateWithoutHeadset: 0
+  _simulationPreset: 1
+  _runtimeStatus: Idle
 --- !u!1 &1171924878601957835
 GameObject:
   m_ObjectHideFlags: 0
@@ -1530,6 +1615,37 @@ MonoBehaviour:
   m_RightControllerTransform: {fileID: 2073270363608505561}
   m_LeftHandMovementDirection: 0
   m_RightHandMovementDirection: 0
+--- !u!1 &6192576805888794319
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4483264499850725315}
+  m_Layer: 0
+  m_Name: AvatarModelSlot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4483264499850725315
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6192576805888794319}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6579284522721088465}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6478187739134453929
 GameObject:
   m_ObjectHideFlags: 0
@@ -1982,6 +2098,38 @@ MonoBehaviour:
   m_UseLocalSpace: 0
   m_AngleStabilization: 20
   m_PositionStabilization: 0.25
+--- !u!1 &8179155711143507500
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6579284522721088465}
+  m_Layer: 0
+  m_Name: VRAvatarRoot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6579284522721088465
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8179155711143507500}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 4483264499850725315}
+  m_Father: {fileID: 8605904089993540436}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8197586852466615504
 GameObject:
   m_ObjectHideFlags: 0

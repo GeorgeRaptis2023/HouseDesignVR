@@ -123,6 +123,31 @@ MonoBehaviour:
   targetOpenXRApiVersion: 
   required: 0
   customRuntimeLoaderName: 
+--- !u!114 &-7500398884036122033
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a245243f99cfba4badc1d32f551fb60, type: 3}
+  m_Name: MetaQuestBodyTrackingFeature Standalone
+  m_EditorClassIdentifier: Assembly-CSharp::MetaQuestBodyTrackingFeature
+  m_enabled: 1
+  nameUi: Meta Quest Body Tracking
+  version: 1.0.0
+  featureIdInternal: com.housedesignvr.openxr.metaquestbodytracking
+  openxrExtensionStrings: XR_FB_body_tracking XR_META_body_tracking_full_body XR_META_body_tracking_fidelity
+    XR_KHR_win32_convert_performance_counter_time XR_KHR_convert_timespec_time
+  company: HouseDesignVR
+  priority: 0
+  targetOpenXRApiVersion: 
+  required: 0
+  customRuntimeLoaderName: 
+  _requestFullBody: 1
+  _requestHighFidelity: 1
 --- !u!114 &-6118909112222441150
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -408,6 +433,7 @@ MonoBehaviour:
   - {fileID: -9164367391297505212}
   - {fileID: -4885532736239612190}
   - {fileID: -7922732087825613287}
+  - {fileID: -7500398884036122033}
   - {fileID: 3331457012191471384}
   - {fileID: 3600016677258783207}
   - {fileID: -1797738569811736291}
@@ -455,6 +481,7 @@ MonoBehaviour:
   - {fileID: -3182440426021559749}
   - {fileID: 5571210943232931886}
   - {fileID: 6614379006200831142}
+  - {fileID: 7733203270951333831}
   - {fileID: 4216488564405417161}
   - {fileID: -3160435434055626536}
   - {fileID: 3521046389180004284}
@@ -937,6 +964,31 @@ MonoBehaviour:
   targetOpenXRApiVersion: 
   required: 0
   customRuntimeLoaderName: 
+--- !u!114 &7733203270951333831
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a245243f99cfba4badc1d32f551fb60, type: 3}
+  m_Name: MetaQuestBodyTrackingFeature Android
+  m_EditorClassIdentifier: Assembly-CSharp::MetaQuestBodyTrackingFeature
+  m_enabled: 0
+  nameUi: Meta Quest Body Tracking
+  version: 1.0.0
+  featureIdInternal: com.housedesignvr.openxr.metaquestbodytracking
+  openxrExtensionStrings: XR_FB_body_tracking XR_META_body_tracking_full_body XR_META_body_tracking_fidelity
+    XR_KHR_win32_convert_performance_counter_time XR_KHR_convert_timespec_time
+  company: HouseDesignVR
+  priority: 0
+  targetOpenXRApiVersion: 
+  required: 0
+  customRuntimeLoaderName: 
+  _requestFullBody: 1
+  _requestHighFidelity: 1
 --- !u!114 &8771699834751182391
 MonoBehaviour:
   m_ObjectHideFlags: 0
