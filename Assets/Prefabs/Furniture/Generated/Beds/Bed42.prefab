@@ -74,6 +74,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Bed42
       objectReference: {fileID: 0}
+    - target: {fileID: 1615007644252444134, guid: 36ccff127b5dcf44ab1e4987dc28fc0f, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1348844321
+      objectReference: {fileID: 0}
     - target: {fileID: 5285339786816150115, guid: 36ccff127b5dcf44ab1e4987dc28fc0f, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
