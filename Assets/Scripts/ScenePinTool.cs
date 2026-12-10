@@ -30,7 +30,7 @@ public class ScenePinTool : Unity.Netcode.NetworkBehaviour
     private void Awake()
     {
         _pcArm = new UnityEngine.InputSystem.InputAction("Toggle PC pin", UnityEngine.InputSystem.InputActionType.Button, "<Keyboard>/p");
-        _vrArm = new UnityEngine.InputSystem.InputAction("Toggle VR pin", UnityEngine.InputSystem.InputActionType.Button, "<XRController>{RightHand}/secondaryButton");
+        _vrArm = new UnityEngine.InputSystem.InputAction("Toggle VR pin", UnityEngine.InputSystem.InputActionType.Button, "<XRController>{LeftHand}/secondaryButton");
         _click = new UnityEngine.InputSystem.InputAction("Place PC pin", UnityEngine.InputSystem.InputActionType.Button, "<Mouse>/leftButton");
         _trigger = new UnityEngine.InputSystem.InputAction("Place VR pin", UnityEngine.InputSystem.InputActionType.Button, "<XRController>{RightHand}/{TriggerButton}");
         _pointer = new UnityEngine.InputSystem.InputAction("Pin pointer", UnityEngine.InputSystem.InputActionType.Value, "<Mouse>/position");
