@@ -11,7 +11,6 @@ public class ScenePinTool : Unity.Netcode.NetworkBehaviour
     [SerializeField] private UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor _rightInteractor;
     [SerializeField] private UnityEngine.XR.Interaction.Toolkit.Interactors.XRRayInteractor _teleportInteractor;
     [SerializeField] private GameObject _pinPrefab;
-    [SerializeField] private TMPro.TMP_FontAsset _hintFont;
     private UnityEngine.InputSystem.InputAction _pcArm, _vrArm, _click, _trigger, _pointer, _cancel;
     private bool _armPending;
     private int _pendingFrame = -1;
@@ -20,8 +19,7 @@ public class ScenePinTool : Unity.Netcode.NetworkBehaviour
     private int _restoreFrame;
     private CursorLockMode _previousCursorLock;
     private bool _previousCursorVisible;
-    private GameObject _preview, _hintRoot;
-    private TMPro.TextMeshProUGUI _hint;
+    private GameObject _preview;
     private int _pcMask;
     private bool IsPC => OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId;
     public bool IsPlacing { get; private set; }
@@ -49,21 +47,6 @@ public class ScenePinTool : Unity.Netcode.NetworkBehaviour
         else { _vrArm.Enable(); _trigger.Enable(); }
         _cancel.Enable();
         if (_preview == null && _pinPrefab != null) { _preview = Instantiate(_pinPrefab); _preview.name = "LocalPinPreview"; _preview.SetActive(false); }
-        if (IsPC && _hintRoot == null && _hintFont != null)
-        {
-            _hintRoot = new GameObject("PCPinHint", typeof(RectTransform), typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
-            _hintRoot.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = _hintRoot.GetComponent<UnityEngine.UI.CanvasScaler>();
-            scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920,1080); scaler.matchWidthOrHeight = 0.5f;
-            var label = new GameObject("PinHint", typeof(RectTransform)); label.transform.SetParent(_hintRoot.transform, false);
-            _hint = label.AddComponent<TMPro.TextMeshProUGUI>(); _hint.font = _hintFont; _hint.fontSize = 18;
-            _hint.enableAutoSizing = false; _hint.color = new Color(0.08f,0.12f,0.18f); _hint.raycastTarget = false;
-            _hint.alignment = TMPro.TextAlignmentOptions.Center; _hint.text = "Click to pin or use Esc";
-            var rect = _hint.rectTransform; rect.anchorMin = rect.anchorMax = new Vector2(0.5f,1);
-            rect.pivot = new Vector2(0.5f,1); rect.anchoredPosition = new Vector2(0,-20); rect.sizeDelta = new Vector2(620,40);
-            _hintRoot.SetActive(false);
-        }
     }
     private void OnArm(UnityEngine.InputSystem.InputAction.CallbackContext context) { _armPending = true; }
     private void OnPlace(UnityEngine.InputSystem.InputAction.CallbackContext context)
@@ -100,7 +83,7 @@ public class ScenePinTool : Unity.Netcode.NetworkBehaviour
             _previousCursorVisible = Cursor.visible;
             PCPlacementActive = true;
             if (_pcGrabber != null && !_grabSuppressed){ _grabWasEnabled = _pcGrabber.enabled; _grabSuppressed = true; _pcGrabber.enabled = false; }
-            if (_hintRoot != null) _hintRoot.SetActive(true);
+            ShowHint($"<color={UITheme.HexGold}><b>PLACE PIN</b></color>  •  Click anywhere to place a pin");
         }
         else if (_wallPainter != null && !_paintSuppressed)
         {
@@ -113,7 +96,7 @@ public class ScenePinTool : Unity.Netcode.NetworkBehaviour
         IsPlacing = false; _pendingFrame = -1; _armPending = false; _restoreFrame = Time.frameCount + 1;
         if (IsPC) PCPlacementActive = _grabSuppressed;
         if (_preview != null) _preview.SetActive(false);
-        if (_hintRoot != null) _hintRoot.SetActive(false);
+        NetworkUI.HideModeHint();
     }
     private void RestoreInteractions()
     {
@@ -174,13 +157,16 @@ public class ScenePinTool : Unity.Netcode.NetworkBehaviour
     {
         StopPlacement(); _mouseHeld = false; RestoreInteractions();
         _pcArm.Disable(); _vrArm.Disable(); _click.Disable(); _trigger.Disable(); _pointer.Disable(); _cancel.Disable();
-        if (_preview != null) Destroy(_preview); if (_hintRoot != null) Destroy(_hintRoot);
-        _preview = _hintRoot = null;
+        if (_preview != null) Destroy(_preview);
     }
     public override void OnDestroy()
     {
-        if (_preview != null) Destroy(_preview); if (_hintRoot != null) Destroy(_hintRoot);
+        if (_preview != null) Destroy(_preview);
         _pcArm?.Dispose(); _vrArm?.Dispose(); _click?.Dispose(); _trigger?.Dispose(); _pointer?.Dispose(); _cancel?.Dispose();
         base.OnDestroy();
+    }
+    private void ShowHint(string text)
+    {
+        NetworkUI.ShowModeHint(text);
     }
 }

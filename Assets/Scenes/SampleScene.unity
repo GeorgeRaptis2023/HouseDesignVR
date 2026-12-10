@@ -2859,17 +2859,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NetworkUI
   _titleFont: {fileID: 0}
   _uiFont: {fileID: 0}
-  _menuBackgroundColor: {r: 0.4745098, g: 0.4745098, b: 0.4745098, a: 1}
-  _subtitleColor: {r: 0.95, g: 0.96, b: 0.98, a: 1}
+  _useThemeBackground: 1
+  _customBackgroundColor: {r: 0.92, g: 0.89, b: 0.72, a: 1}
   _titleLogoOverride: {fileID: 1404028623067837608, guid: 3c494f7af4de64543a263eaacee3c0f4, type: 3}
-  _titleLogoSize: {x: 820, y: 125}
-  _hostButtonOverride: {fileID: 8031626623275845604, guid: 5da05c400bb0afb4680aee1e50abe441, type: 3}
-  _clientButtonOverride: {fileID: -3577939148336893015, guid: cac299edee663e145915b74864567720, type: 3}
-  _roleCardSize: {x: 470, y: 150}
-  _roleCardGap: 414.7
-  _roleCardBottomMargin: 143
-  _subtitleBottomOffset: 99.5
-  _subtitleFontSize: 16.1
+  _titleLogoSize: {x: 850, y: 200}
+  _titleLogoMargin: {x: 64, y: -48}
+  _previewRadius: 11.03
+  _previewHeight: 14
+  _previewOrbitSpeed: 6
+  _previewHorizontalOffset: 5.19
+  _menuButtonSize: {x: 250, y: 52}
+  _menuButtonSpacing: 14
+  _menuButtonsLeftMargin: 68
+  _menuButtonsYOffset: -40
 --- !u!114 &2091898069
 MonoBehaviour:
   m_ObjectHideFlags: 0

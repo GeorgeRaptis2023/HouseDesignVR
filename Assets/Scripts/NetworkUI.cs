@@ -30,7 +30,7 @@ public class NetworkUI : MonoBehaviour
     [SerializeField] private Vector2 _menuButtonSize = new Vector2(250f, 52f);
     [SerializeField] private float _menuButtonSpacing = 14f;
     [SerializeField] private float _menuButtonsLeftMargin = 68f;
-    [SerializeField] private float _menuButtonsYOffset = -65f;
+    [SerializeField] private float _menuButtonsYOffset = -55f;
 
     private static readonly Vector3 PreviewTarget = new Vector3(0f, 0.5f, 0f);
 
@@ -48,6 +48,16 @@ public class NetworkUI : MonoBehaviour
     private GameObject _hudRoot;
     private Image _statusDot;
     private TextMeshProUGUI _statusLabel;
+
+    private static NetworkUI _instance;
+
+    private RectTransform _statusPillRect;
+    private float _statusTargetWidth = 360f;
+
+    private GameObject _modeHintRoot;
+    private RectTransform _modeHintRect;
+    private TextMeshProUGUI _modeHintLabel;
+    private float _modeHintTargetWidth = 320f;
 
     private RectTransform _hotkeyRect;
     private TextMeshProUGUI _hotkeyLabel;
@@ -72,6 +82,7 @@ public class NetworkUI : MonoBehaviour
 
     private void Awake()
     {
+        _instance = this;
         _hudRoundedSprite = CreateRoundedSprite(64, 10, out _hudRoundedTex);
         BuildUI();
 
@@ -91,6 +102,7 @@ public class NetworkUI : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_instance == this) _instance = null;
         if (_toggleHudAction != null)
         {
             _toggleHudAction.performed -= OnToggleHud;
@@ -202,8 +214,9 @@ public class NetworkUI : MonoBehaviour
     {
         bool vrConnected = manager.ConnectedClientsList != null && manager.ConnectedClientsList.Count > 1;
         string modeSuffix = "";
-        if (ScenePinTool.PCPlacementActive) modeSuffix = "  •  Pin Mode (Esc)";
-        else if (PCVRRelocator.PCPlacementActive) modeSuffix = "  •  Move VR (Esc)";
+        if (ScenePinTool.PCPlacementActive) modeSuffix = "  •  Pin Mode (P / Esc)";
+        else if (PCVRRelocator.PCPlacementActive) modeSuffix = "  •  Move VR (M / Esc)";
+        else if (PCSceneNoteTool.PCPlacementActive) modeSuffix = "  •  Note Mode (T / Esc)";
 
         string statusText = vrConnected
             ? "PC Architect  •  VR Connected" + modeSuffix
@@ -212,7 +225,12 @@ public class NetworkUI : MonoBehaviour
         if (statusText != _lastStatusText)
         {
             _lastStatusText = statusText;
-            if (_statusLabel != null) _statusLabel.text = statusText;
+            if (_statusLabel != null)
+            {
+                _statusLabel.text = statusText;
+                _statusLabel.ForceMeshUpdate();
+                _statusTargetWidth = Mathf.Max(260f, _statusLabel.preferredWidth + 52f);
+            }
         }
 
         if (_statusDot != null && (vrConnected != _lastVrConnected || _statusDot.color == Color.clear))
@@ -283,6 +301,55 @@ public class NetworkUI : MonoBehaviour
         float t = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
         _hotkeyRect.sizeDelta = Vector2.Lerp(_hotkeyRect.sizeDelta, _hotkeyTargetSize, t);
         _hotkeyLabel.alpha = Mathf.Lerp(_hotkeyLabel.alpha, 1f, t);
+
+        if (_statusPillRect != null)
+        {
+            _statusPillRect.sizeDelta = Vector2.Lerp(
+                _statusPillRect.sizeDelta,
+                new Vector2(_statusTargetWidth, 36f),
+                t);
+        }
+
+        if (_modeHintRoot != null && _modeHintRoot.activeSelf && _modeHintRect != null)
+        {
+            _modeHintRect.sizeDelta = Vector2.Lerp(
+                _modeHintRect.sizeDelta,
+                new Vector2(_modeHintTargetWidth, 36f),
+                t);
+        }
+    }
+
+    public static void ShowModeHint(string text)
+    {
+        if (_instance != null) _instance.SetModeHint(text);
+    }
+
+    public static void HideModeHint()
+    {
+        if (_instance != null) _instance.SetModeHint(null);
+    }
+
+    private void SetModeHint(string text)
+    {
+        if (_modeHintRoot == null || _modeHintLabel == null || _modeHintRect == null) return;
+
+        if (string.IsNullOrEmpty(text))
+        {
+            _modeHintRoot.SetActive(false);
+            return;
+        }
+
+        bool wasInactive = !_modeHintRoot.activeSelf;
+        _modeHintRoot.SetActive(true);
+
+        _modeHintLabel.text = text;
+        _modeHintLabel.ForceMeshUpdate();
+        _modeHintTargetWidth = Mathf.Clamp(_modeHintLabel.preferredWidth + 36f, 180f, 920f);
+
+        if (wasInactive)
+        {
+            _modeHintRect.sizeDelta = new Vector2(_modeHintTargetWidth, 36f);
+        }
     }
 
     #endregion
@@ -354,7 +421,7 @@ public class NetworkUI : MonoBehaviour
         CreateMinimalMenuButton(
             _startOverlay.transform,
             "HostButton",
-            "PC DESIGNER",
+            "PC ARCHITECT",
             new Vector2(_menuButtonsLeftMargin, topButtonY),
             UITheme.SunflowerGold,
             UITheme.DeepSpaceBlue,
@@ -465,11 +532,12 @@ public class NetworkUI : MonoBehaviour
         _hudRoot.SetActive(false);
 
         var statusPill = CreatePanel("StatusPill", _hudRoot.transform, UITheme.HudPillBg, true, raycastTarget: false);
-        var pillRect = statusPill.GetComponent<RectTransform>();
-        pillRect.anchorMin = pillRect.anchorMax = new Vector2(0f, 1f);
-        pillRect.pivot = new Vector2(0f, 1f);
-        pillRect.anchoredPosition = new Vector2(20f, -20f);
-        pillRect.sizeDelta = new Vector2(360f, 36f);
+        statusPill.AddComponent<RectMask2D>();
+        _statusPillRect = statusPill.GetComponent<RectTransform>();
+        _statusPillRect.anchorMin = _statusPillRect.anchorMax = new Vector2(0f, 1f);
+        _statusPillRect.pivot = new Vector2(0f, 1f);
+        _statusPillRect.anchoredPosition = new Vector2(20f, -20f);
+        _statusPillRect.sizeDelta = new Vector2(_statusTargetWidth, 36f);
 
         var dotGo = CreatePanel("StatusDot", statusPill.transform, StatusWaiting, true, raycastTarget: false);
         var dotRect = dotGo.GetComponent<RectTransform>();
@@ -501,6 +569,23 @@ public class NetworkUI : MonoBehaviour
         barLabelRect.anchorMax = Vector2.one;
         barLabelRect.offsetMin = new Vector2(16f, 0f);
         barLabelRect.offsetMax = new Vector2(-16f, 0f);
+
+        _modeHintRoot = CreatePanel("ModeHintPill", _hudRoot.transform, UITheme.HudPillBg, true, raycastTarget: false);
+        _modeHintRoot.AddComponent<RectMask2D>();
+        _modeHintRect = _modeHintRoot.GetComponent<RectTransform>();
+        _modeHintRect.anchorMin = _modeHintRect.anchorMax = new Vector2(0.5f, 1f);
+        _modeHintRect.pivot = new Vector2(0.5f, 1f);
+        _modeHintRect.anchoredPosition = new Vector2(0f, -20f);
+        _modeHintRect.sizeDelta = new Vector2(_modeHintTargetWidth, 36f);
+
+        _modeHintLabel = CreateLabel("ModeHintLabel", _modeHintRoot.transform, string.Empty, 14f, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.Center, _uiFont);
+        var hintLabelRect = _modeHintLabel.rectTransform;
+        hintLabelRect.anchorMin = Vector2.zero;
+        hintLabelRect.anchorMax = Vector2.one;
+        hintLabelRect.offsetMin = new Vector2(16f, 0f);
+        hintLabelRect.offsetMax = new Vector2(-16f, 0f);
+
+        _modeHintRoot.SetActive(false);
 
         RefreshHotkeyState(immediate: true);
     }

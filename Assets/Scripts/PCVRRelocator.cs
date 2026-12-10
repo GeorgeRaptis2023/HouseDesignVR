@@ -52,14 +52,14 @@ public class PCVRRelocator : Unity.Netcode.NetworkBehaviour
         _choosing = true; PCPlacementActive = true;
         _previousLock = Cursor.lockState; _previousVisible = Cursor.visible;
         if (_grabber != null && !_grabSuppressed) { _grabWasEnabled = _grabber.enabled; _grabSuppressed = true; _grabber.enabled = false; }
-        ShowHint("MOVE VR: click a clear floor area.  M / Esc: cancel");
+        ShowHint($"<color={UITheme.HexGold}><b>MOVE VR</b></color>  •  Click a clear floor area");
     }
     private void StopChoosing()
     {
         if (_choosing) { Cursor.lockState = _previousLock; Cursor.visible = _previousVisible; }
         _choosing = false; _clickFrame = -1; _togglePending = false;
         PCPlacementActive = _grabSuppressed;
-        if (_hintRoot != null) _hintRoot.SetActive(false);
+        NetworkUI.HideModeHint();
     }
     private void RestoreGrab()
     {
@@ -96,20 +96,7 @@ public class PCVRRelocator : Unity.Netcode.NetworkBehaviour
     }
     private void ShowHint(string text)
     {
-        if (_hintRoot == null && _hintFont != null)
-        {
-            _hintRoot = new GameObject("PCVRRelocationHint", typeof(RectTransform), typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
-            _hintRoot.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = _hintRoot.GetComponent<UnityEngine.UI.CanvasScaler>(); scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920,1080); scaler.matchWidthOrHeight = 0.5f;
-            var label = new GameObject("Hint", typeof(RectTransform)); label.transform.SetParent(_hintRoot.transform, false);
-            _hint = label.AddComponent<TMPro.TextMeshProUGUI>(); _hint.font = _hintFont; _hint.fontSize = 18; _hint.enableAutoSizing = false;
-            _hint.color = new Color(0.08f,0.12f,0.18f); _hint.raycastTarget = false; _hint.alignment = TMPro.TextAlignmentOptions.Center;
-            var rect = _hint.rectTransform; rect.anchorMin = rect.anchorMax = new Vector2(0.5f,1); rect.pivot = new Vector2(0.5f,1);
-            rect.anchoredPosition = new Vector2(0,-20); rect.sizeDelta = new Vector2(900,42);
-        }
-        if (_hint != null) _hint.text = text;
-        if (_hintRoot != null) _hintRoot.SetActive(true);
+        NetworkUI.ShowModeHint(text);
     }
     private void OnApplicationFocus(bool focused) { if (!focused && IsLocalPC && _choosing) StopChoosing(); }
     private void OnDisable()
