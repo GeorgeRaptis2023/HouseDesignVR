@@ -52,7 +52,7 @@ public class PCVRRelocator : Unity.Netcode.NetworkBehaviour
         _choosing = true; PCPlacementActive = true;
         _previousLock = Cursor.lockState; _previousVisible = Cursor.visible;
         if (_grabber != null && !_grabSuppressed) { _grabWasEnabled = _grabber.enabled; _grabSuppressed = true; _grabber.enabled = false; }
-        ShowHint("MOVE VR: click a clear floor area.  M / Esc: cancel");
+        ShowHint("MOVE VR/Esc: cancel");
     }
     private void StopChoosing()
     {

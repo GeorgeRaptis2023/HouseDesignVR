@@ -9,7 +9,7 @@ public class NetworkWallPaintState : Unity.Netcode.NetworkBehaviour
     private SpawnWalls _wallSpawner;
 
     [SerializeField, Tooltip("Maximum accepted controller-to-wall paint distance.")]
-    private float _maxPaintDistance = 8f;
+    private float _maxPaintDistance = 18f;
 
     private Unity.Netcode.NetworkList<Color> _faceColors;
     private float _lastPaintSoundTime = -10f;
