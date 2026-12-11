@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using TMPro;
+using Unity.AppUI.TextMateLib;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Unity.Services.Authentication;
@@ -14,42 +15,77 @@ using UnityEngine.UI;
 
 public class NetworkUI : MonoBehaviour
 {
-    private const float PreviewRadius = 12.5f;
-    private const float PreviewHeight = 11.5f;
-    private const float PreviewOrbitSpeed = 6f;
+    #region 1. Inspector & Πεδία
+
+    [Header("Menu Styling")]
+    [SerializeField] private TMP_FontAsset _titleFont;
+    [SerializeField] private TMP_FontAsset _uiFont;
+    [SerializeField] private bool _useThemeBackground = true;
+    [SerializeField] private Color _customBackgroundColor = new Color(0.92f, 0.89f, 0.72f, 1f);
+
+    [Header("Title Logo (Top-Left)")]
+    [SerializeField] private Sprite _titleLogoOverride;
+    [SerializeField] private Vector2 _titleLogoSize = new Vector2(850f, 200f);
+    [SerializeField] private Vector2 _titleLogoMargin = new Vector2(64f, -48f);
+
+    [Header("Preview Camera (House Framing)")]
+    [SerializeField] private float _previewRadius = 12.8f;
+    [SerializeField] private float _previewHeight = 12.09f;
+    [SerializeField] private float _previewOrbitSpeed = 6f;
+    [SerializeField] private float _previewHorizontalOffset = 5.19f; // Μεγαλύτερη τιμή = κάμερα πιο αριστερά / σπίτι πιο δεξιά
+
+    [Header("Minimal Left Menu Buttons")]
+    [SerializeField] private Vector2 _menuButtonSize = new Vector2(250f, 52f);
+    [SerializeField] private float _menuButtonSpacing = 14f;
+    [SerializeField] private float _menuButtonsLeftMargin = 68f;
+    [SerializeField] private float _menuButtonsYOffset = -45f;
+
     private static readonly Vector3 PreviewTarget = new Vector3(0f, 0.5f, 0f);
 
-    private static readonly Color BackdropColor = new Color(0.04f, 0.06f, 0.09f, 0.42f);
-    private static readonly Color CardColor = new Color(0.07f, 0.09f, 0.14f, 0.92f);
-    private static readonly Color HudBgColor = new Color(0.07f, 0.09f, 0.14f, 0.80f);
-    private static readonly Color InputBgColor = new Color(0.11f, 0.15f, 0.22f, 1f);
-    private static readonly Color AccentColor = new Color(0.85f, 0.61f, 0.32f, 1f);
-    private static readonly Color AccentHover = new Color(0.92f, 0.70f, 0.43f, 1f);
-    private static readonly Color AccentPressed = new Color(0.72f, 0.49f, 0.23f, 1f);
-    private static readonly Color SecondaryColor = new Color(0.16f, 0.21f, 0.30f, 1f);
-    private static readonly Color SecondaryHover = new Color(0.22f, 0.28f, 0.40f, 1f);
-    private static readonly Color SecondaryPressed = new Color(0.11f, 0.15f, 0.22f, 1f);
-    private static readonly Color TextPrimary = new Color(0.95f, 0.96f, 0.98f, 1f);
-    private static readonly Color TextMuted = new Color(0.66f, 0.71f, 0.79f, 1f);
-    private static readonly Color TextDark = new Color(0.07f, 0.09f, 0.14f, 1f);
+    // Χρώματα κατάστασης & hover κουμπιών
     private static readonly Color StatusConnected = new Color(0.30f, 0.85f, 0.55f, 1f);
-    private static readonly Color StatusWaiting = new Color(0.85f, 0.61f, 0.32f, 1f);
+    private static readonly Color StatusWaiting = UITheme.StatusWarning;
+
+    private static readonly Color BtnNormalText = UITheme.DeepSpaceBlue;
+    private static readonly Color ExitHoverRed = UITheme.Hex(0x9E1B1B, 1.00f); // Πιο σκούρο κόκκινο από το Flag Red
+
+    private enum HotkeyMode { Expanded, Collapsed, CatalogueOpen }
+
+    private static NetworkUI _instance;
 
     private Canvas _canvas;
     private GameObject _startOverlay;
     private GameObject _hudRoot;
-    private GameObject _hotkeyExpanded;
-    private GameObject _hotkeyCollapsed;
+
+    // Top-left Status & Relay Code Pills
+    private RectTransform _statusPillRect;
+    private float _statusTargetWidth = 360f;
     private Image _statusDot;
     private TextMeshProUGUI _statusLabel;
+    private RectTransform _joinCodePillRect;
     private TextMeshProUGUI _hudJoinCodeLabel;
-    private TextMeshProUGUI _footerLabel;
+
+    // Top-center Mode Hint Pill
+    private GameObject _modeHintRoot;
+    private RectTransform _modeHintRect;
+    private TextMeshProUGUI _modeHintLabel;
+    private float _modeHintTargetWidth = 320f;
+
+    // Bottom-left Morphing Hotkey Bar
+    private RectTransform _hotkeyRect;
+    private TextMeshProUGUI _hotkeyLabel;
+    private HotkeyMode _hotkeyMode = HotkeyMode.Expanded;
+    private Vector2 _hotkeyTargetSize = new Vector2(920f, 38f);
+
+    // Start Menu Relay Controls
     private TMP_InputField _joinCodeInputField;
+    private TextMeshProUGUI _footerLabel;
     private Button _hostButton;
     private Button _clientButton;
 
-    private Texture2D _roundedTexture;
-    private Sprite _roundedSprite;
+    private Texture2D _hudRoundedTex;
+    private Sprite _hudRoundedSprite;
+
     private Camera _previewCamera;
     private bool _previewConfigured;
     private float _previewAngle = -25f;
@@ -61,11 +97,16 @@ public class NetworkUI : MonoBehaviour
 
     private bool _servicesReady;
     private bool _isConnecting;
-    private string _activeJoinCode = "";
+    private string _activeJoinCode = string.Empty;
+
+    #endregion
+
+    #region 2. Unity Lifecycle & Input
 
     private void Awake()
     {
-        _roundedSprite = CreateRoundedSprite(64, 14, out _roundedTexture);
+        _instance = this;
+        _hudRoundedSprite = CreateRoundedSprite(64, 10, out _hudRoundedTex);
         BuildUI();
         SetConnectButtonsInteractable(false);
 
@@ -76,33 +117,6 @@ public class NetworkUI : MonoBehaviour
     private async void Start()
     {
         await InitializeUnityServicesAsync();
-    }
-
-    private async Task InitializeUnityServicesAsync()
-    {
-        try
-        {
-            SetFooterMessage("Connecting to Unity Relay services...");
-
-            if (UnityServices.State != ServicesInitializationState.Initialized)
-            {
-                await UnityServices.InitializeAsync();
-            }
-
-            if (!AuthenticationService.Instance.IsSignedIn)
-            {
-                await AuthenticationService.Instance.SignInAnonymouslyAsync();
-            }
-
-            _servicesReady = true;
-            SetConnectButtonsInteractable(true);
-            SetFooterMessage("Start Host first, then enter its code to join as VR");
-        }
-        catch (Exception e)
-        {
-            Debug.LogError($"[Relay] Unity Services initialization failed: {e}");
-            SetFooterMessage("Relay init failed — check Services link & internet");
-        }
     }
 
     private void OnEnable()
@@ -117,24 +131,25 @@ public class NetworkUI : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_instance == this) _instance = null;
         if (_toggleHudAction != null)
         {
             _toggleHudAction.performed -= OnToggleHud;
             _toggleHudAction.Dispose();
         }
         if (_canvas != null) Destroy(_canvas.gameObject);
-        if (_roundedSprite != null) Destroy(_roundedSprite);
-        if (_roundedTexture != null) Destroy(_roundedTexture);
+        if (_hudRoundedSprite != null) Destroy(_hudRoundedSprite);
+        if (_hudRoundedTex != null) Destroy(_hudRoundedTex);
     }
 
     private void OnToggleHud(InputAction.CallbackContext context)
     {
         var manager = NetworkManager.Singleton;
         if (manager == null || !manager.IsHost || !manager.IsListening) return;
-        if (IsTypingInInputField()) return;
+        if (PCFurnitureMenu.IsOpen || IsTypingInInputField()) return;
 
         _hudExpanded = !_hudExpanded;
-        ApplyHudCollapseState();
+        RefreshHotkeyState(immediate: false);
     }
 
     private static bool IsTypingInInputField()
@@ -160,19 +175,52 @@ public class NetworkUI : MonoBehaviour
             UpdatePreviewCamera();
         }
 
+        // Το HUD μένει ενεργό και όταν ανοίγει το Catalogue για να κάνει morph το keybind pill
         bool showPcHud = manager != null && manager.IsHost && manager.IsListening;
         if (_hudRoot != null)
         {
             if (_hudRoot.activeSelf != showPcHud)
             {
                 _hudRoot.SetActive(showPcHud);
-                if (showPcHud) ApplyHudCollapseState();
+                if (showPcHud) RefreshHotkeyState(immediate: true);
             }
 
             if (showPcHud)
             {
                 UpdatePcStatus(manager);
+                UpdateHudAnimations();
             }
+        }
+    }
+
+    #endregion
+
+    #region 3. Unity Relay Networking
+
+    private async Task InitializeUnityServicesAsync()
+    {
+        try
+        {
+            SetFooterMessage("Connecting to Unity Relay services...");
+
+            if (UnityServices.State != ServicesInitializationState.Initialized)
+            {
+                await UnityServices.InitializeAsync();
+            }
+
+            if (!AuthenticationService.Instance.IsSignedIn)
+            {
+                await AuthenticationService.Instance.SignInAnonymouslyAsync();
+            }
+
+            _servicesReady = true;
+            SetConnectButtonsInteractable(true);
+            SetFooterMessage("Start PC Designer first, or enter a Join Code for VR");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"[Relay] Unity Services initialization failed: {e}");
+            SetFooterMessage("Relay init failed — check Services link & internet");
         }
     }
 
@@ -201,7 +249,7 @@ public class NetworkUI : MonoBehaviour
 
             if (_hudJoinCodeLabel != null)
             {
-                _hudJoinCodeLabel.text = $"Code: <color=#D99B52><b>{_activeJoinCode}</b></color>";
+                _hudJoinCodeLabel.text = $"Code: <color={UITheme.HexGold}><b>{_activeJoinCode}</b></color>";
             }
 
             GUIUtility.systemCopyBuffer = _activeJoinCode;
@@ -229,7 +277,7 @@ public class NetworkUI : MonoBehaviour
     {
         if (!_servicesReady || _isConnecting) return;
 
-        string joinCode = string.IsNullOrWhiteSpace(rawJoinCode) ? "" : rawJoinCode.Trim().ToUpperInvariant();
+        string joinCode = string.IsNullOrWhiteSpace(rawJoinCode) ? string.Empty : rawJoinCode.Trim().ToUpperInvariant();
         if (string.IsNullOrEmpty(joinCode))
         {
             SetFooterMessage("Enter the 6-character Relay Join Code first.");
@@ -286,6 +334,10 @@ public class NetworkUI : MonoBehaviour
         if (_footerLabel != null) _footerLabel.text = message;
     }
 
+    #endregion
+
+    #region 4. Preview Camera, Mode Hints & HUD Logic
+
     private void UpdatePreviewCamera()
     {
         if (_previewCamera == null)
@@ -303,17 +355,29 @@ public class NetworkUI : MonoBehaviour
             {
                 _previewCamera.cullingMask &= ~(1 << invisibleLayer);
             }
+            _previewCamera.clearFlags = CameraClearFlags.SolidColor;
             _previewConfigured = true;
         }
 
-        _previewAngle += PreviewOrbitSpeed * Time.unscaledDeltaTime;
+        _previewCamera.backgroundColor = _useThemeBackground ? UITheme.VanillaCustard : _customBackgroundColor;
+
+        _previewAngle += _previewOrbitSpeed * Time.unscaledDeltaTime;
         float rad = _previewAngle * Mathf.Deg2Rad;
         Vector3 pos = new Vector3(
-            Mathf.Sin(rad) * PreviewRadius,
-            PreviewHeight,
-            -Mathf.Cos(rad) * PreviewRadius);
-        _previewCamera.transform.position = pos;
-        _previewCamera.transform.LookAt(PreviewTarget, Vector3.up);
+            Mathf.Sin(rad) * _previewRadius,
+            _previewHeight,
+            -Mathf.Cos(rad) * _previewRadius);
+
+        // Μετατοπίζει την κάμερα και το σημείο εστίασης προς τα αριστερά ώστε το σπίτι να κάθεται δεξιά στο κάδρο
+        Vector3 toHouseXZ = PreviewTarget - pos;
+        toHouseXZ.y = 0f;
+        Vector3 camRight = Vector3.Cross(Vector3.up, toHouseXZ.normalized);
+
+        Vector3 shiftedPos = pos - camRight * (_previewHorizontalOffset * 0.45f);
+        Vector3 shiftedTarget = PreviewTarget - camRight * _previewHorizontalOffset;
+
+        _previewCamera.transform.position = shiftedPos;
+        _previewCamera.transform.LookAt(shiftedTarget, Vector3.up);
     }
 
     private void UpdatePcStatus(NetworkManager manager)
@@ -322,6 +386,7 @@ public class NetworkUI : MonoBehaviour
         string modeSuffix = "";
         if (ScenePinTool.PCPlacementActive) modeSuffix = "  •  Pin Mode (Esc)";
         else if (PCVRRelocator.PCPlacementActive) modeSuffix = "  •  Move VR (Esc)";
+        else if (PCSceneNoteTool.PCPlacementActive) modeSuffix = "  •  Note Mode (Esc)";
 
         string statusText = vrConnected
             ? "PC Architect  •  VR Connected" + modeSuffix
@@ -330,28 +395,151 @@ public class NetworkUI : MonoBehaviour
         if (statusText != _lastStatusText)
         {
             _lastStatusText = statusText;
-            if (_statusLabel != null) _statusLabel.text = statusText;
+            if (_statusLabel != null)
+            {
+                _statusLabel.text = statusText;
+                _statusLabel.ForceMeshUpdate();
+                _statusTargetWidth = Mathf.Max(260f, _statusLabel.preferredWidth + 52f);
+            }
         }
 
-        if (vrConnected != _lastVrConnected || _statusDot.color == Color.clear)
+        if (_statusDot != null && (vrConnected != _lastVrConnected || _statusDot.color == Color.clear))
         {
             _lastVrConnected = vrConnected;
-            if (_statusDot != null) _statusDot.color = vrConnected ? StatusConnected : StatusWaiting;
+            _statusDot.color = vrConnected ? StatusConnected : StatusWaiting;
         }
     }
 
-    private void ApplyHudCollapseState()
+    private void RefreshHotkeyState(bool immediate)
     {
-        if (_hotkeyExpanded != null) _hotkeyExpanded.SetActive(_hudExpanded);
-        if (_hotkeyCollapsed != null) _hotkeyCollapsed.SetActive(!_hudExpanded);
+        if (_hotkeyRect == null || _hotkeyLabel == null) return;
+
+        HotkeyMode desired = PCFurnitureMenu.IsOpen
+            ? HotkeyMode.CatalogueOpen
+            : (_hudExpanded ? HotkeyMode.Expanded : HotkeyMode.Collapsed);
+
+        if (!immediate && desired == _hotkeyMode) return;
+        _hotkeyMode = desired;
+
+        switch (desired)
+        {
+            case HotkeyMode.CatalogueOpen:
+                _hotkeyTargetSize = new Vector2(196f, 38f);
+                _hotkeyLabel.alignment = TextAlignmentOptions.Center;
+                _hotkeyLabel.text = $"<color={UITheme.HexGold}><b>Esc / S</b></color>  :  Exit";
+                break;
+
+            case HotkeyMode.Collapsed:
+                _hotkeyTargetSize = new Vector2(132f, 36f);
+                _hotkeyLabel.alignment = TextAlignmentOptions.Center;
+                _hotkeyLabel.text = $"<color={UITheme.HexGold}><b>H</b></color>  Controls";
+                break;
+
+            default: // Expanded
+                _hotkeyTargetSize = new Vector2(920f, 38f);
+                _hotkeyLabel.alignment = TextAlignmentOptions.MidlineLeft;
+                _hotkeyLabel.text =
+                    $"<color={UITheme.HexGold}><b>Drag</b></color> Move   " +
+                    $"<color={UITheme.HexGold}><b>←/→</b></color> Orbit   " +
+                    $"<color={UITheme.HexGold}><b>S</b></color> Furniture   " +
+                    $"<color={UITheme.HexGold}><b>P</b></color> Pin   " +
+                    $"<color={UITheme.HexGold}><b>T</b></color> Note   " +
+                    $"<color={UITheme.HexGold}><b>M</b></color> Move VR   " +
+                    $"<color={UITheme.HexGold}><b>L</b></color> Light   " +
+                    $"<color={UITheme.HexGold}><b>N</b></color> Ambience   " +
+                    "<color=#9AB4C2><b>H</b> Hide</color>";
+                break;
+        }
+
+        if (immediate)
+        {
+            _hotkeyRect.sizeDelta = _hotkeyTargetSize;
+            _hotkeyLabel.alpha = 1f;
+        }
+        else
+        {
+            _hotkeyLabel.alpha = 0f;
+        }
     }
+
+    private void UpdateHudAnimations()
+    {
+        RefreshHotkeyState(immediate: false);
+        float t = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
+
+        if (_hotkeyRect != null && _hotkeyLabel != null)
+        {
+            _hotkeyRect.sizeDelta = Vector2.Lerp(_hotkeyRect.sizeDelta, _hotkeyTargetSize, t);
+            _hotkeyLabel.alpha = Mathf.Lerp(_hotkeyLabel.alpha, 1f, t);
+        }
+
+        if (_statusPillRect != null)
+        {
+            _statusPillRect.sizeDelta = Vector2.Lerp(
+                _statusPillRect.sizeDelta,
+                new Vector2(_statusTargetWidth, 36f),
+                t);
+
+            // Το JoinCodePill ακολουθεί δυναμικά τη δεξιά άκρη του StatusPill
+            if (_joinCodePillRect != null)
+            {
+                float codeX = _statusPillRect.anchoredPosition.x + _statusPillRect.sizeDelta.x + 12f;
+                _joinCodePillRect.anchoredPosition = new Vector2(codeX, -20f);
+            }
+        }
+
+        if (_modeHintRoot != null && _modeHintRoot.activeSelf && _modeHintRect != null)
+        {
+            _modeHintRect.sizeDelta = Vector2.Lerp(
+                _modeHintRect.sizeDelta,
+                new Vector2(_modeHintTargetWidth, 36f),
+                t);
+        }
+    }
+
+    public static void ShowModeHint(string text)
+    {
+        if (_instance != null) _instance.SetModeHint(text);
+    }
+
+    public static void HideModeHint()
+    {
+        if (_instance != null) _instance.SetModeHint(null);
+    }
+
+    private void SetModeHint(string text)
+    {
+        if (_modeHintRoot == null || _modeHintLabel == null || _modeHintRect == null) return;
+
+        if (string.IsNullOrEmpty(text))
+        {
+            _modeHintRoot.SetActive(false);
+            return;
+        }
+
+        bool wasInactive = !_modeHintRoot.activeSelf;
+        _modeHintRoot.SetActive(true);
+
+        _modeHintLabel.text = text;
+        _modeHintLabel.ForceMeshUpdate();
+        _modeHintTargetWidth = Mathf.Clamp(_modeHintLabel.preferredWidth + 36f, 180f, 920f);
+
+        if (wasInactive)
+        {
+            _modeHintRect.sizeDelta = new Vector2(_modeHintTargetWidth, 36f);
+        }
+    }
+
+    #endregion
+
+    #region 5. Κατασκευή Start Menu & HUD
 
     private void BuildUI()
     {
         var root = new GameObject("HouseDesignUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         _canvas = root.GetComponent<Canvas>();
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        _canvas.sortingOrder = 50;
+        _canvas.sortingOrder = 120;
 
         var scaler = root.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -364,102 +552,141 @@ public class NetworkUI : MonoBehaviour
 
     private void BuildStartOverlay(Transform canvasRoot)
     {
-        _startOverlay = CreatePanel("StartOverlay", canvasRoot, BackdropColor, false, raycastTarget: true);
+        _startOverlay = new GameObject("StartOverlay", typeof(RectTransform));
+        _startOverlay.transform.SetParent(canvasRoot, false);
         StretchFull(_startOverlay.GetComponent<RectTransform>());
 
-        // Center card
-        var card = CreatePanel("RoleCard", _startOverlay.transform, CardColor, true, raycastTarget: true);
-        var cardRect = card.GetComponent<RectTransform>();
-        cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 0.5f);
-        cardRect.pivot = new Vector2(0.5f, 0.5f);
-        cardRect.sizeDelta = new Vector2(460f, 445f);
+        // --- TOP-LEFT LOGO ---
+        if (_titleLogoOverride != null)
+        {
+            var logoGo = new GameObject("TitleLogo", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            logoGo.transform.SetParent(_startOverlay.transform, false);
+            var img = logoGo.GetComponent<Image>();
+            img.sprite = _titleLogoOverride;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
 
-        // Top warm architectural accent bar
-        var accent = CreatePanel("AccentBar", card.transform, AccentColor, false, raycastTarget: false);
-        var accentRect = accent.GetComponent<RectTransform>();
-        accentRect.anchorMin = new Vector2(0f, 1f);
-        accentRect.anchorMax = new Vector2(1f, 1f);
-        accentRect.pivot = new Vector2(0.5f, 1f);
-        accentRect.sizeDelta = new Vector2(0f, 5f);
+            var logoRect = logoGo.GetComponent<RectTransform>();
+            logoRect.anchorMin = logoRect.anchorMax = new Vector2(0f, 1f);
+            logoRect.pivot = new Vector2(0f, 1f);
+            logoRect.anchoredPosition = _titleLogoMargin;
+            logoRect.sizeDelta = _titleLogoSize;
+        }
+        else
+        {
+            TMP_FontAsset chosenTitleFont = _titleFont != null ? _titleFont : _uiFont;
+            var titleText = CreateLabel(
+                "TitleFallback",
+                _startOverlay.transform,
+                $"HouseDesign<color={UITheme.HexRed}>VR</color>",
+                80f,
+                FontStyles.Bold,
+                UITheme.DeepSpaceBlue,
+                TextAlignmentOptions.MidlineLeft,
+                chosenTitleFont);
 
-        // Eyebrow
-        var eyebrow = CreateLabel("Eyebrow", card.transform, "SHARED SPATIAL WORKSPACE", 12f, FontStyles.Bold, AccentColor, TextAlignmentOptions.Center);
-        eyebrow.characterSpacing = 6f;
-        PlaceTop(eyebrow.rectTransform, -30f, 400f, 20f);
+            var titleRect = titleText.rectTransform;
+            titleRect.anchorMin = titleRect.anchorMax = new Vector2(0f, 1f);
+            titleRect.pivot = new Vector2(0f, 1f);
+            titleRect.anchoredPosition = _titleLogoMargin;
+            titleRect.sizeDelta = new Vector2(760f, 96f);
+        }
 
-        // Title
-        var title = CreateLabel("Title", card.transform, "HouseDesignVR", 34f, FontStyles.Bold, TextPrimary, TextAlignmentOptions.Center);
-        PlaceTop(title.rectTransform, -56f, 400f, 44f);
+        // --- MINIMAL STACKED BUTTONS + RELAY JOIN CODE ---
+        float stepY = _menuButtonSize.y + _menuButtonSpacing;
+        float topButtonY = _menuButtonsYOffset + stepY * 1.25f;
 
-        // Subtitle
-        var subtitle = CreateLabel("Subtitle", card.transform, "Choose your role to enter the house", 15f, FontStyles.Normal, TextMuted, TextAlignmentOptions.Center);
-        PlaceTop(subtitle.rectTransform, -104f, 390f, 24f);
-
-        // Divider
-        var divider = CreatePanel("Divider", card.transform, new Color(1f, 1f, 1f, 0.09f), false, raycastTarget: false);
-        PlaceTop(divider.GetComponent<RectTransform>(), -142f, 380f, 1f);
-
-        // Primary button: PC Architect (Host)
-        _hostButton = CreateRoleButton(
-            card.transform,
+        _hostButton = CreateMinimalMenuButton(
+            _startOverlay.transform,
             "HostButton",
-            "PC Architect  (Host)",
-            "Overhead view  •  Move furniture  •  Pins, notes & lights",
-            -164f,
-            AccentColor,
-            AccentHover,
-            AccentPressed,
-            TextDark,
-            new Color(0.15f, 0.12f, 0.08f, 0.85f),
+            "PC DESIGNER",
+            new Vector2(_menuButtonsLeftMargin, topButtonY),
+            UITheme.SunflowerGold,
+            UITheme.DeepSpaceBlue,
             () =>
             {
                 SoundEffectsManager.PlayUIClick();
                 _ = StartHostWithRelayAsync();
             });
 
-        // Join Code Input Field for VR Client
-        _joinCodeInputField = CreateJoinCodeInput(card.transform, -254f, 380f, 42f);
-
-        // Secondary button: VR Designer (Client)
-        _clientButton = CreateRoleButton(
-            card.transform,
+        float clientY = topButtonY - stepY;
+        _clientButton = CreateMinimalMenuButton(
+            _startOverlay.transform,
             "ClientButton",
-            "VR Designer  (Client)",
-            "First-person scale  •  Paint walls  •  Grab & place objects",
-            -308f,
-            SecondaryColor,
-            SecondaryHover,
-            SecondaryPressed,
-            TextPrimary,
-            TextMuted,
+            "VR DESIGNER",
+            new Vector2(_menuButtonsLeftMargin, clientY),
+            UITheme.DeepSpaceBlue,
+            UITheme.TextPrimary,
             () =>
             {
                 SoundEffectsManager.PlayUIClick();
-                _ = StartClientWithRelayAsync(_joinCodeInputField != null ? _joinCodeInputField.text : "");
+                _ = StartClientWithRelayAsync(_joinCodeInputField != null ? _joinCodeInputField.text : string.Empty);
             });
 
-        // Footer hint
-        _footerLabel = CreateLabel("Footer", card.transform, "Connecting to Unity Relay services...", 12f, FontStyles.Normal, new Color(0.55f, 0.60f, 0.69f, 0.9f), TextAlignmentOptions.Center);
-        PlaceTop(_footerLabel.rectTransform, -402f, 400f, 20f);
+        // Διακριτικό πεδίο εισαγωγής Relay Join Code ακριβώς κάτω από το VR DESIGNER
+        float joinInputY = clientY - (_menuButtonSize.y * 0.5f) - 27f;
+        _joinCodeInputField = CreateJoinCodeInput(
+            _startOverlay.transform,
+            new Vector2(_menuButtonsLeftMargin, joinInputY),
+            new Vector2(_menuButtonSize.x, 42f));
+
+        float exitY = joinInputY - 21f - _menuButtonSpacing - (_menuButtonSize.y * 0.5f) - 6f;
+        CreateMinimalMenuButton(
+            _startOverlay.transform,
+            "ExitButton",
+            "EXIT",
+            new Vector2(_menuButtonsLeftMargin, exitY),
+            ExitHoverRed,
+            UITheme.TextPrimary,
+            () =>
+            {
+                SoundEffectsManager.PlayUIClick();
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+            });
+
+        // Διακριτική ένδειξη κατάστασης Relay κάτω από τα κουμπιά
+        _footerLabel = CreateLabel(
+            "RelayStatusFooter",
+            _startOverlay.transform,
+            "Connecting to Unity Relay services...",
+            13.5f,
+            FontStyles.Normal,
+            UITheme.Hex(0x003049, 0.72f),
+            TextAlignmentOptions.MidlineLeft,
+            _uiFont);
+        var footerRect = _footerLabel.rectTransform;
+        footerRect.anchorMin = footerRect.anchorMax = new Vector2(0f, 0.5f);
+        footerRect.pivot = new Vector2(0f, 0.5f);
+        footerRect.anchoredPosition = new Vector2(_menuButtonsLeftMargin + 18f, exitY - (_menuButtonSize.y * 0.5f) - 24f);
+        footerRect.sizeDelta = new Vector2(520f, 24f);
     }
 
-    private TMP_InputField CreateJoinCodeInput(Transform parent, float topOffset, float width, float height)
+    private TMP_InputField CreateJoinCodeInput(Transform parent, Vector2 anchoredPos, Vector2 size)
     {
-        var inputGo = CreatePanel("JoinCodeInput", parent, InputBgColor, true, raycastTarget: true);
-        PlaceTop(inputGo.GetComponent<RectTransform>(), topOffset, width, height);
+        var inputGo = CreatePanel("JoinCodeInput", parent, UITheme.Hex(0x003049, 0.09f), true, raycastTarget: true);
+        var rect = inputGo.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
+        rect.pivot = new Vector2(0f, 0.5f);
+        rect.anchoredPosition = anchoredPos;
+        rect.sizeDelta = size;
 
         var viewport = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
         viewport.transform.SetParent(inputGo.transform, false);
         var vpRect = viewport.GetComponent<RectTransform>();
         vpRect.anchorMin = Vector2.zero;
         vpRect.anchorMax = Vector2.one;
-        vpRect.offsetMin = new Vector2(14f, 4f);
-        vpRect.offsetMax = new Vector2(-14f, -4f);
+        vpRect.offsetMin = new Vector2(18f, 4f);
+        vpRect.offsetMax = new Vector2(-18f, -4f);
 
-        var placeholder = CreateLabel("Placeholder", viewport.transform, "ENTER RELAY JOIN CODE...", 14f, FontStyles.Normal, TextMuted, TextAlignmentOptions.Center);
+        var placeholder = CreateLabel("Placeholder", viewport.transform, "RELAY JOIN CODE...", 13.5f, FontStyles.Bold, UITheme.Hex(0x003049, 0.48f), TextAlignmentOptions.MidlineLeft, _uiFont);
+        placeholder.characterSpacing = 2.4f;
         StretchFull(placeholder.rectTransform);
 
-        var textComponent = CreateLabel("Text", viewport.transform, "", 16f, FontStyles.Bold, TextPrimary, TextAlignmentOptions.Center);
+        var textComponent = CreateLabel("Text", viewport.transform, string.Empty, 16.5f, FontStyles.Bold, UITheme.DeepSpaceBlue, TextAlignmentOptions.MidlineLeft, _uiFont);
         textComponent.characterSpacing = 4f;
         StretchFull(textComponent.rectTransform);
 
@@ -467,6 +694,9 @@ public class NetworkUI : MonoBehaviour
         inputField.textViewport = vpRect;
         inputField.textComponent = textComponent;
         inputField.placeholder = placeholder;
+        inputField.caretColor = UITheme.PrincetonOrange;
+        inputField.customCaretColor = true;
+        inputField.selectionColor = UITheme.Hex(0xFCBF49, 0.45f);
         inputField.characterLimit = 8;
         inputField.contentType = TMP_InputField.ContentType.Alphanumeric;
         inputField.onValueChanged.AddListener(val =>
@@ -478,39 +708,61 @@ public class NetworkUI : MonoBehaviour
         return inputField;
     }
 
-    private Button CreateRoleButton(
+    private Button CreateMinimalMenuButton(
         Transform parent,
         string name,
-        string heading,
-        string caption,
-        float topOffset,
-        Color normal,
-        Color hover,
-        Color pressed,
-        Color titleColor,
-        Color captionColor,
+        string labelText,
+        Vector2 anchoredPos,
+        Color hoverFillColor,
+        Color hoverTextColor,
         UnityEngine.Events.UnityAction onClick)
     {
-        var go = CreatePanel(name, parent, Color.white, true, raycastTarget: true);
-        PlaceTop(go.GetComponent<RectTransform>(), topOffset, 380f, 76f);
+        var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button), typeof(Shadow));
+        go.transform.SetParent(parent, false);
 
-        var button = go.AddComponent<Button>();
-        button.targetGraphic = go.GetComponent<Image>();
-        var colors = button.colors;
-        colors.normalColor = normal;
-        colors.highlightedColor = hover;
-        colors.selectedColor = hover;
-        colors.pressedColor = pressed;
-        colors.disabledColor = new Color(normal.r * 0.55f, normal.g * 0.55f, normal.b * 0.55f, 0.65f);
-        colors.fadeDuration = 0.08f;
-        button.colors = colors;
+        var rect = go.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        Vector2 centeredPos = new Vector2(anchoredPos.x + _menuButtonSize.x * 0.5f, anchoredPos.y);
+        rect.anchoredPosition = centeredPos;
+        rect.sizeDelta = _menuButtonSize;
+
+        Color transparentHover = new Color(hoverFillColor.r, hoverFillColor.g, hoverFillColor.b, 0f);
+
+        var fillImg = go.GetComponent<Image>();
+        fillImg.sprite = _hudRoundedSprite;
+        fillImg.type = Image.Type.Sliced;
+        fillImg.color = transparentHover;
+        fillImg.raycastTarget = true;
+
+        var shadow = go.GetComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0.08f, 0.14f, 0f);
+        shadow.effectDistance = Vector2.zero;
+
+        var button = go.GetComponent<Button>();
+        button.transition = Selectable.Transition.None;
         button.onClick.AddListener(onClick);
 
-        var titleText = CreateLabel("Heading", go.transform, heading, 18f, FontStyles.Bold, titleColor, TextAlignmentOptions.Center);
-        PlaceTop(titleText.rectTransform, -14f, 350f, 26f);
+        var label = CreateLabel("Label", go.transform, labelText, 19.5f, FontStyles.Bold, BtnNormalText, TextAlignmentOptions.MidlineLeft, _uiFont);
+        label.characterSpacing = 3.2f;
+        var labelRect = label.rectTransform;
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(18f, 0f);
+        labelRect.offsetMax = new Vector2(-18f, 0f);
 
-        var captionText = CreateLabel("Caption", go.transform, caption, 12.5f, FontStyles.Normal, captionColor, TextAlignmentOptions.Center);
-        PlaceTop(captionText.rectTransform, -42f, 356f, 20f);
+        var animator = go.AddComponent<MinimalButtonAnimator>();
+        animator.Configure(
+            button,
+            rect,
+            fillImg,
+            shadow,
+            label,
+            centeredPos,
+            transparentHover,
+            hoverFillColor,
+            BtnNormalText,
+            hoverTextColor);
 
         return button;
     }
@@ -522,13 +774,14 @@ public class NetworkUI : MonoBehaviour
         StretchFull(_hudRoot.GetComponent<RectTransform>());
         _hudRoot.SetActive(false);
 
-        // Top-left status pill (non-blocking: raycastTarget = false)
-        var statusPill = CreatePanel("StatusPill", _hudRoot.transform, HudBgColor, true, raycastTarget: false);
-        var pillRect = statusPill.GetComponent<RectTransform>();
-        pillRect.anchorMin = pillRect.anchorMax = new Vector2(0f, 1f);
-        pillRect.pivot = new Vector2(0f, 1f);
-        pillRect.anchoredPosition = new Vector2(20f, -20f);
-        pillRect.sizeDelta = new Vector2(360f, 36f);
+        // Top-left Status Pill (δυναμικό πλάτος)
+        var statusPill = CreatePanel("StatusPill", _hudRoot.transform, UITheme.HudPillBg, true, raycastTarget: false);
+        statusPill.AddComponent<RectMask2D>();
+        _statusPillRect = statusPill.GetComponent<RectTransform>();
+        _statusPillRect.anchorMin = _statusPillRect.anchorMax = new Vector2(0f, 1f);
+        _statusPillRect.pivot = new Vector2(0f, 1f);
+        _statusPillRect.anchoredPosition = new Vector2(20f, -20f);
+        _statusPillRect.sizeDelta = new Vector2(_statusTargetWidth, 36f);
 
         var dotGo = CreatePanel("StatusDot", statusPill.transform, StatusWaiting, true, raycastTarget: false);
         var dotRect = dotGo.GetComponent<RectTransform>();
@@ -538,61 +791,64 @@ public class NetworkUI : MonoBehaviour
         dotRect.sizeDelta = new Vector2(10f, 10f);
         _statusDot = dotGo.GetComponent<Image>();
 
-        _statusLabel = CreateLabel("StatusLabel", statusPill.transform, "PC Architect  •  Waiting for VR", 14f, FontStyles.Bold, TextPrimary, TextAlignmentOptions.MidlineLeft);
+        _statusLabel = CreateLabel("StatusLabel", statusPill.transform, "PC Architect  •  Waiting for VR", 14f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, _uiFont);
         var labelRect = _statusLabel.rectTransform;
         labelRect.anchorMin = new Vector2(0f, 0f);
         labelRect.anchorMax = new Vector2(1f, 1f);
         labelRect.offsetMin = new Vector2(34f, 0f);
         labelRect.offsetMax = new Vector2(-12f, 0f);
 
-        // Relay Join Code pill next to StatusPill
-        var codePill = CreatePanel("JoinCodePill", _hudRoot.transform, HudBgColor, true, raycastTarget: false);
-        var codePillRect = codePill.GetComponent<RectTransform>();
-        codePillRect.anchorMin = codePillRect.anchorMax = new Vector2(0f, 1f);
-        codePillRect.pivot = new Vector2(0f, 1f);
-        codePillRect.anchoredPosition = new Vector2(392f, -20f);
-        codePillRect.sizeDelta = new Vector2(165f, 36f);
+        // Relay Join Code Pill δίπλα στο StatusPill
+        var codePill = CreatePanel("JoinCodePill", _hudRoot.transform, UITheme.HudPillBg, true, raycastTarget: false);
+        _joinCodePillRect = codePill.GetComponent<RectTransform>();
+        _joinCodePillRect.anchorMin = _joinCodePillRect.anchorMax = new Vector2(0f, 1f);
+        _joinCodePillRect.pivot = new Vector2(0f, 1f);
+        _joinCodePillRect.anchoredPosition = new Vector2(20f + _statusTargetWidth + 12f, -20f);
+        _joinCodePillRect.sizeDelta = new Vector2(165f, 36f);
 
-        _hudJoinCodeLabel = CreateLabel("JoinCodeLabel", codePill.transform, "Code: ------", 14f, FontStyles.Bold, TextPrimary, TextAlignmentOptions.Center);
+        _hudJoinCodeLabel = CreateLabel("JoinCodeLabel", codePill.transform, "Code: ------", 14f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.Center, _uiFont);
         StretchFull(_hudJoinCodeLabel.rectTransform);
 
-        // Bottom-left expanded hotkey bar (non-blocking)
-        _hotkeyExpanded = CreatePanel("HotkeyBar", _hudRoot.transform, HudBgColor, true, raycastTarget: false);
-        var barRect = _hotkeyExpanded.GetComponent<RectTransform>();
-        barRect.anchorMin = barRect.anchorMax = new Vector2(0f, 0f);
-        barRect.pivot = new Vector2(0f, 0f);
-        barRect.anchoredPosition = new Vector2(20f, 20f);
-        barRect.sizeDelta = new Vector2(820f, 38f);
+        // Top-center Mode Hint Pill (για Move VR, Pin, Note)
+        _modeHintRoot = CreatePanel("ModeHintPill", _hudRoot.transform, UITheme.HudPillBg, true, raycastTarget: false);
+        _modeHintRoot.AddComponent<RectMask2D>();
+        _modeHintRect = _modeHintRoot.GetComponent<RectTransform>();
+        _modeHintRect.anchorMin = _modeHintRect.anchorMax = new Vector2(0.5f, 1f);
+        _modeHintRect.pivot = new Vector2(0.5f, 1f);
+        _modeHintRect.anchoredPosition = new Vector2(0f, -20f);
+        _modeHintRect.sizeDelta = new Vector2(_modeHintTargetWidth, 36f);
 
-        const string hotkeys =
-            "<color=#D99B52><b>Drag</b></color> Move   " +
-            "<color=#D99B52><b>←/→</b></color> Orbit   " +
-            "<color=#D99B52><b>P</b></color> Pin   " +
-            "<color=#D99B52><b>T</b></color> Note   " +
-            "<color=#D99B52><b>M</b></color> Move VR   " +
-            "<color=#D99B52><b>L</b></color> Light   " +
-            "<color=#D99B52><b>N</b></color> Ambience   " +
-            "<color=#8F9BB0><b>H</b> Hide</color>";
+        _modeHintLabel = CreateLabel("ModeHintLabel", _modeHintRoot.transform, string.Empty, 14f, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.Center, _uiFont);
+        var hintLabelRect = _modeHintLabel.rectTransform;
+        hintLabelRect.anchorMin = Vector2.zero;
+        hintLabelRect.anchorMax = Vector2.one;
+        hintLabelRect.offsetMin = new Vector2(16f, 0f);
+        hintLabelRect.offsetMax = new Vector2(-16f, 0f);
+        _modeHintRoot.SetActive(false);
 
-        var barLabel = CreateLabel("HotkeyLabel", _hotkeyExpanded.transform, hotkeys, 14f, FontStyles.Normal, TextPrimary, TextAlignmentOptions.MidlineLeft);
-        var barLabelRect = barLabel.rectTransform;
+        // Bottom-left Morphing Hotkey Bar
+        var hotkeyBar = CreatePanel("HotkeyBar", _hudRoot.transform, UITheme.HudPillBg, true, raycastTarget: false);
+        hotkeyBar.AddComponent<RectMask2D>();
+
+        _hotkeyRect = hotkeyBar.GetComponent<RectTransform>();
+        _hotkeyRect.anchorMin = _hotkeyRect.anchorMax = new Vector2(0f, 0f);
+        _hotkeyRect.pivot = new Vector2(0f, 0f);
+        _hotkeyRect.anchoredPosition = new Vector2(20f, 20f);
+        _hotkeyRect.sizeDelta = _hotkeyTargetSize;
+
+        _hotkeyLabel = CreateLabel("HotkeyLabel", hotkeyBar.transform, string.Empty, 14f, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, _uiFont);
+        var barLabelRect = _hotkeyLabel.rectTransform;
         barLabelRect.anchorMin = Vector2.zero;
         barLabelRect.anchorMax = Vector2.one;
         barLabelRect.offsetMin = new Vector2(16f, 0f);
         barLabelRect.offsetMax = new Vector2(-16f, 0f);
 
-        // Bottom-left collapsed chip (non-blocking)
-        _hotkeyCollapsed = CreatePanel("HotkeyCollapsed", _hudRoot.transform, HudBgColor, true, raycastTarget: false);
-        var chipRect = _hotkeyCollapsed.GetComponent<RectTransform>();
-        chipRect.anchorMin = chipRect.anchorMax = new Vector2(0f, 0f);
-        chipRect.pivot = new Vector2(0f, 0f);
-        chipRect.anchoredPosition = new Vector2(20f, 20f);
-        chipRect.sizeDelta = new Vector2(124f, 34f);
-
-        var chipLabel = CreateLabel("ChipLabel", _hotkeyCollapsed.transform, "<color=#D99B52><b>H</b></color>  Controls", 13.5f, FontStyles.Normal, TextPrimary, TextAlignmentOptions.Center);
-        StretchFull(chipLabel.rectTransform);
-        _hotkeyCollapsed.SetActive(false);
+        RefreshHotkeyState(immediate: true);
     }
+
+    #endregion
+
+    #region 6. Βοηθητικά UI & Procedural Sprites
 
     private GameObject CreatePanel(string name, Transform parent, Color color, bool rounded, bool raycastTarget)
     {
@@ -601,9 +857,9 @@ public class NetworkUI : MonoBehaviour
         var img = go.GetComponent<Image>();
         img.color = color;
         img.raycastTarget = raycastTarget;
-        if (rounded && _roundedSprite != null)
+        if (rounded && _hudRoundedSprite != null)
         {
-            img.sprite = _roundedSprite;
+            img.sprite = _hudRoundedSprite;
             img.type = Image.Type.Sliced;
         }
         return go;
@@ -616,15 +872,16 @@ public class NetworkUI : MonoBehaviour
         float fontSize,
         FontStyles style,
         Color color,
-        TextAlignmentOptions alignment)
+        TextAlignmentOptions alignment,
+        TMP_FontAsset customFont = null)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer));
         go.transform.SetParent(parent, false);
         var text = go.AddComponent<TextMeshProUGUI>();
-        if (TMP_Settings.defaultFontAsset != null)
-        {
+        if (customFont != null)
+            text.font = customFont;
+        else if (TMP_Settings.defaultFontAsset != null)
             text.font = TMP_Settings.defaultFontAsset;
-        }
         text.text = content;
         text.fontSize = fontSize;
         text.fontStyle = style;
@@ -641,14 +898,6 @@ public class NetworkUI : MonoBehaviour
         rect.anchorMax = Vector2.one;
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
-    }
-
-    private static void PlaceTop(RectTransform rect, float yOffset, float width, float height)
-    {
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
-        rect.pivot = new Vector2(0.5f, 1f);
-        rect.anchoredPosition = new Vector2(0f, yOffset);
-        rect.sizeDelta = new Vector2(width, height);
     }
 
     private static Sprite CreateRoundedSprite(int size, int radius, out Texture2D texture)
@@ -687,4 +936,109 @@ public class NetworkUI : MonoBehaviour
             SpriteMeshType.FullRect,
             new Vector4(radius + 1f, radius + 1f, radius + 1f, radius + 1f));
     }
+
+    #endregion
+
+    #region 7. Button Hover Animator
+
+    private sealed class MinimalButtonAnimator : MonoBehaviour,
+        IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
+    {
+        private Button _button;
+        private RectTransform _rect;
+        private Image _fill;
+        private Shadow _shadow;
+        private TextMeshProUGUI _label;
+
+        private Vector2 _basePos;
+        private Color _normalBg;
+        private Color _hoverBg;
+        private Color _normalText;
+        private Color _hoverText;
+
+        private bool _hovered;
+        private bool _pressed;
+
+        public void Configure(
+            Button button,
+            RectTransform rect,
+            Image fill,
+            Shadow shadow,
+            TextMeshProUGUI label,
+            Vector2 basePos,
+            Color normalBg,
+            Color hoverBg,
+            Color normalText,
+            Color hoverText)
+        {
+            _button = button;
+            _rect = rect;
+            _fill = fill;
+            _shadow = shadow;
+            _label = label;
+            _basePos = basePos;
+            _normalBg = normalBg;
+            _hoverBg = hoverBg;
+            _normalText = normalText;
+            _hoverText = hoverText;
+        }
+
+        private void OnEnable()
+        {
+            _hovered = false;
+            _pressed = false;
+        }
+
+        public void OnPointerEnter(PointerEventData eventData) => _hovered = true;
+        public void OnPointerExit(PointerEventData eventData) { _hovered = false; _pressed = false; }
+        public void OnPointerDown(PointerEventData eventData) => _pressed = true;
+        public void OnPointerUp(PointerEventData eventData) => _pressed = false;
+
+        private void Update()
+        {
+            if (_rect == null) return;
+
+            bool interactable = _button == null || _button.interactable;
+            float t = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
+
+            Vector2 targetPos = _basePos;
+            float targetScale = 1f;
+            if (interactable)
+            {
+                if (_pressed)
+                {
+                    targetPos += new Vector2(3f, 1f);
+                    targetScale = 0.99f;
+                }
+                else if (_hovered)
+                {
+                    targetPos += new Vector2(6f, 4f);
+                    targetScale = 1.03f;
+                }
+            }
+
+            _rect.anchoredPosition = Vector2.Lerp(_rect.anchoredPosition, targetPos, t);
+            _rect.localScale = Vector3.Lerp(_rect.localScale, Vector3.one * targetScale, t);
+
+            Color targetFill = interactable && _hovered ? _hoverBg : _normalBg;
+            if (interactable && _pressed) targetFill = Color.Lerp(targetFill, Color.black, 0.14f);
+            _fill.color = Color.Lerp(_fill.color, targetFill, t);
+
+            Color targetLabel = !interactable
+                ? new Color(_normalText.r, _normalText.g, _normalText.b, 0.42f)
+                : (_hovered ? _hoverText : _normalText);
+            _label.color = Color.Lerp(_label.color, targetLabel, t);
+
+            bool showShadow = interactable && _hovered && !_pressed;
+            Vector2 targetShadowDist = showShadow ? new Vector2(0f, -7f) : Vector2.zero;
+            Color targetShadowColor = showShadow
+                ? new Color(0f, 0.08f, 0.14f, 0.28f)
+                : new Color(0f, 0.08f, 0.14f, 0f);
+
+            _shadow.effectDistance = Vector2.Lerp(_shadow.effectDistance, targetShadowDist, t);
+            _shadow.effectColor = Color.Lerp(_shadow.effectColor, targetShadowColor, t);
+        }
+    }
+
+    #endregion
 }
