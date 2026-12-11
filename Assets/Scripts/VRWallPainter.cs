@@ -115,6 +115,7 @@ public class VRWallPainter : Unity.Netcode.NetworkBehaviour
 
     private bool IsBlocked()
     {
+        if (FurnitureHandleInteractor.VRCardActive) return true;
         if (_rightInteractor == null || !_rightInteractor.isActiveAndEnabled || _rightInteractor.hasSelection) return true;
         if (_teleportInteractor != null && _teleportInteractor.isActiveAndEnabled) return true;
         return _rightInteractor.TryGetCurrentUIRaycastResult(out var uiHit) && uiHit.gameObject != null;

@@ -1,0 +1,58 @@
+private void Update()
+{
+    var manager = NetworkManager.Singleton;
+    bool connected = manager != null && (manager.IsClient || manager.IsServer);
+
+    if (_startOverlay != null && _startOverlay.activeSelf == connected)
+    {
+        _startOverlay.SetActive(!connected);
+    }
+
+    if (!connected)
+    {
+        if (XRSettings.isDeviceActive)
+        {
+            PositionVrMenuInFrontOfHeadset();
+        }
+        else
+        {
+            UpdatePreviewCamera();
+        }
+    }
+
+    bool showPcHud = manager != null && manager.IsHost && manager.IsListening;
+    if (_hudRoot != null)
+    {
+        if (_hudRoot.activeSelf != showPcHud)
+        {
+            _hudRoot.SetActive(showPcHud);
+            if (showPcHud) ApplyHudCollapseState();
+        }
+
+        if (showPcHud)
+        {
+            UpdatePcStatus(manager);
+        }
+    }
+}
+
+private void PositionVrMenuInFrontOfHeadset()
+{
+    if (_canvas == null || _vrMenuPlaced) return;
+
+    Camera vrCam = Camera.main;
+    if (vrCam == null || !vrCam.isActiveAndEnabled) return;
+
+    // Wait until Quest tracking reports a real eye height (> 0.3m above floor)
+    if (vrCam.transform.position.y < 0.3f) return;
+
+    Vector3 flatForward = Vector3.ProjectOnPlane(vrCam.transform.forward, Vector3.up).normalized;
+    if (flatForward.sqrMagnitude < 0.01f) flatForward = Vector3.forward;
+
+    RectTransform rect = _canvas.GetComponent<RectTransform>();
+    rect.position = vrCam.transform.position + flatForward * 1.2f;
+    rect.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
+    rect.localScale = new Vector3(0.0012f, 0.0012f, 0.0012f);
+
+    _vrMenuPlaced = true;
+}

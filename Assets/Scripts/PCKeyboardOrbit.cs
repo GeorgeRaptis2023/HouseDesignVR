@@ -46,7 +46,7 @@ public class PCKeyboardOrbit : Unity.Netcode.NetworkBehaviour
 
     private void Update()
     {
-        if (!IsLocalPC || _playerCamera == null || !_playerCamera.isActiveAndEnabled || PCFurnitureMenu.IsOpen) return;
+        if (!IsLocalPC || _playerCamera == null || !_playerCamera.isActiveAndEnabled || PCFurnitureMenu.IsOpen || PCPinPopover.IsOpen) return;
         if (_noteTool != null && _noteTool.Mode == PCSceneNoteTool.ToolMode.Editing) return;
         var system = UnityEngine.EventSystems.EventSystem.current;
         if (system != null && system.currentSelectedGameObject != null &&

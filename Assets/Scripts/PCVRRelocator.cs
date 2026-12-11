@@ -94,6 +94,7 @@ public class PCVRRelocator : NetworkBehaviour
     {
         if (FurnitureHandleInteractor.PCEditingActive ||
             PCFurnitureMenu.IsOpen ||
+            PCPinPopover.IsOpen ||
             (_noteTool != null && _noteTool.Mode != PCSceneNoteTool.ToolMode.Idle) ||
             ScenePinTool.PCPlacementActive)
         {

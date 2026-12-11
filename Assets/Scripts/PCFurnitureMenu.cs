@@ -75,12 +75,21 @@ public class PCFurnitureMenu : NetworkBehaviour
     private GameObject _menu;
     private GridLayoutGroup _grid;
     private ScrollRect _scroll;
+    private RectTransform _scrollRectTf;
     private TMP_InputField _searchInput;
     private GameObject _clearSearchBtn;
+    private TextMeshProUGUI _titleLabel;
+    private GameObject _pinNoteBar;
+    private TMP_InputField _pinNoteInput;
+    private TextMeshProUGUI _sendLabel;
+    private GameObject _pingPinBtn;
+    private GameObject _deletePinBtn;
+    private PCPinPopover _pinPopover;
     private Image _selectionPillBg;
     private TextMeshProUGUI _selectionLabel;
     private TextMeshProUGUI _statusLabel;
     private TextMeshProUGUI _emptyResultsLabel;
+    private uint? _targetPinId;
 
     private Texture2D _modalTex, _cardTex, _pillTex, _vignetteTex;
     private Sprite _modalSprite, _cardSprite, _pillSprite, _vignetteSprite;
@@ -136,14 +145,15 @@ public class PCFurnitureMenu : NetworkBehaviour
 
     private void TogglePressed(InputAction.CallbackContext c)
     {
-        if (_open && IsTypingInSearch()) return;
+        if (PCPinPopover.IsOpen) return;
+        if (_open && IsTypingInTextField()) return;
         _togglePending = true;
     }
 
     private void SubmitPressed(InputAction.CallbackContext c)
     {
         if (!_open) return;
-        if (IsTypingInSearch())
+        if (IsTypingInTextField())
         {
             ClearUiSelection();
             if (_selected.Count == 0) return;
@@ -159,11 +169,14 @@ public class PCFurnitureMenu : NetworkBehaviour
 
     private void MousePressed(InputAction.CallbackContext c) => _mouseHeld = true;
     private void MouseReleased(InputAction.CallbackContext c) => _mouseHeld = false;
-    private bool IsTypingInSearch() => _searchInput != null && _searchInput.isFocused;
+    private bool IsTypingInTextField() =>
+        (_searchInput != null && _searchInput.isFocused) ||
+        (_pinNoteInput != null && _pinNoteInput.isFocused);
 
     private bool Busy()
     {
         if (FurnitureHandleInteractor.PCEditingActive ||
+            PCPinPopover.IsOpen ||
             (_notes != null && _notes.Mode != PCSceneNoteTool.ToolMode.Idle) ||
             ScenePinTool.PCPlacementActive ||
             PCVRRelocator.PCPlacementActive)
@@ -180,7 +193,7 @@ public class PCFurnitureMenu : NetworkBehaviour
     private void LateUpdate()
     {
         if (!LocalPC) return;
-        if (!_open) Restore();
+        if (!_open && !PCPinPopover.IsOpen) Restore();
 
         if (_togglePending)
         {
@@ -202,10 +215,32 @@ public class PCFurnitureMenu : NetworkBehaviour
         UpdateGridCellSize();
         HandleSmoothInertiaScroll();
 
+        if (_open && _targetPinId.HasValue &&
+            (SharedScenePins.Instance == null || !SharedScenePins.Instance.TryGetPin(_targetPinId.Value, out _)))
+        {
+            Close();
+            return;
+        }
+
         if (_submitPending)
         {
             _submitPending = false;
-            if (_palette.Publish(_selected, out string error))
+            if (_targetPinId.HasValue)
+            {
+                string noteText = _pinNoteInput != null ? _pinNoteInput.text : string.Empty;
+                string pinError = "Shared pins unavailable.";
+                if (SharedScenePins.Instance != null &&
+                    SharedScenePins.Instance.AssignPinContent(_targetPinId.Value, _selected, noteText, out pinError))
+                {
+                    SoundEffectsManager.PlayUIClick();
+                    Close();
+                }
+                else
+                {
+                    SetStatusMessage(string.IsNullOrEmpty(pinError) ? "Select at least 1 item to send." : pinError, 3f);
+                }
+            }
+            else if (_palette.Publish(_selected, out string error))
             {
                 Close();
             }
@@ -220,15 +255,101 @@ public class PCFurnitureMenu : NetworkBehaviour
 
     #region 3. Λογική Καταλόγου (Open, Close, Επιλογές, Φίλτρα)
 
+    public bool OpenPinPopover(uint pinId, Vector3 pinWorldPos, Camera pcCamera)
+    {
+        if (!LocalPC || _open || Busy() || _palette == null || !_palette.IsSpawned) return false;
+        if (_pinPopover == null)
+        {
+            var go = new GameObject("PCPinPopoverHost");
+            go.transform.SetParent(transform, false);
+            _pinPopover = go.AddComponent<PCPinPopover>();
+            _pinPopover.Configure(_uiFont, OnPopoverAssignPrefabs, OnPopoverClosed);
+        }
+
+        if (!_pinPopover.Open(pinId, pinWorldPos, pcCamera)) return false;
+
+        _cursorLock = Cursor.lockState;
+        _cursorVisible = Cursor.visible;
+        if (!_suppressed)
+        {
+            _suppressed = true;
+            _grabEnabled = _grabber != null && _grabber.enabled;
+            _orbitEnabled = _orbit != null && _orbit.enabled;
+            if (_grabber != null) _grabber.enabled = false;
+            if (_orbit != null) _orbit.enabled = false;
+        }
+        return true;
+    }
+
+    private void OnPopoverAssignPrefabs(uint pinId)
+    {
+        OpenForPin(pinId);
+    }
+
+    private void OnPopoverClosed()
+    {
+        Cursor.lockState = _cursorLock;
+        Cursor.visible = _cursorVisible;
+    }
+
+    public bool OpenForPin(uint pinId)
+    {
+        if (!LocalPC || _open || Busy() || _palette == null || !_palette.IsSpawned) return false;
+        if (SharedScenePins.Instance == null || !SharedScenePins.Instance.TryGetPin(pinId, out var pinRecord)) return false;
+        OpenInternal(pinId, pinRecord);
+        return true;
+    }
+
     private void Open()
     {
         if (Busy() || _palette == null || !_palette.IsSpawned) return;
+        OpenInternal(null, default);
+    }
 
+    private void OpenInternal(uint? targetPinId, SharedScenePins.PinRecord pinRecord)
+    {
         if (_menu == null) BuildMenuUI();
 
+        _targetPinId = targetPinId;
+        bool isPinMode = _targetPinId.HasValue;
+
         _selected.Clear();
-        foreach (var id in _palette.Current.Items) _selected.Add(id.ToString());
+        if (isPinMode)
+        {
+            for (int i = 0; i < pinRecord.PrefabIds.Length; i++)
+            {
+                _selected.Add(pinRecord.PrefabIds[i].ToString());
+            }
+        }
+        else
+        {
+            foreach (var id in _palette.Current.Items) _selected.Add(id.ToString());
+        }
         foreach (var pair in _cards) ApplyCardVisual(pair.Value, _selected.Contains(pair.Key));
+
+        if (_titleLabel != null)
+        {
+            _titleLabel.text = isPinMode ? "PIN CATALOGUE" : _catalogueTitle;
+        }
+        if (_pinNoteBar != null) _pinNoteBar.SetActive(isPinMode);
+        if (_pinNoteInput != null)
+        {
+            _pinNoteInput.SetTextWithoutNotify(isPinMode ? pinRecord.NoteText.ToString() : string.Empty);
+        }
+        if (_scrollRectTf != null)
+        {
+            _scrollRectTf.offsetMin = new Vector2(24f, isPinMode ? 80f : 22f);
+        }
+        if (_sendLabel != null)
+        {
+            _sendLabel.text = isPinMode
+                ? $"Send to Pin  :  <color={UITheme.HexGold}><b>Enter</b></color>"
+                : $"Send to VR  :  <color={UITheme.HexGold}><b>Enter</b></color>";
+        }
+        if (_pingPinBtn != null) _pingPinBtn.SetActive(isPinMode);
+        if (_deletePinBtn != null) _deletePinBtn.SetActive(isPinMode);
+
+        SharedScenePins.Instance?.SetPCSelectedPin(_targetPinId);
 
         _searchQuery = string.Empty;
         _activeCategory = null;
@@ -263,6 +384,8 @@ public class PCFurnitureMenu : NetworkBehaviour
         _open = false;
         _submitPending = false;
         _togglePending = false;
+        _targetPinId = null;
+        SharedScenePins.Instance?.SetPCSelectedPin(null);
         if (_menu != null) _menu.SetActive(false);
         Cursor.lockState = _cursorLock;
         Cursor.visible = _cursorVisible;
@@ -499,9 +622,9 @@ public class PCFurnitureMenu : NetworkBehaviour
 
         // Τίτλος CATALOGUE (Κέντρο)
         TMP_FontAsset chosenTitleFont = _titleFont != null ? _titleFont : _uiFont;
-        var title = CreateLabel("Title", header.transform, _catalogueTitle, 42f, FontStyles.Bold, TextPrimary, TextAlignmentOptions.Center, chosenTitleFont);
-        title.characterSpacing = 5f;
-        var titleRect = title.rectTransform;
+        _titleLabel = CreateLabel("Title", header.transform, _catalogueTitle, 42f, FontStyles.Bold, TextPrimary, TextAlignmentOptions.Center, chosenTitleFont);
+        _titleLabel.characterSpacing = 5f;
+        var titleRect = _titleLabel.rectTransform;
         titleRect.anchorMin = titleRect.anchorMax = new Vector2(0.5f, 0.5f);
         titleRect.pivot = new Vector2(0.5f, 0.5f);
         titleRect.anchoredPosition = new Vector2(0f, -4f);
@@ -530,8 +653,9 @@ public class PCFurnitureMenu : NetworkBehaviour
         divRect.offsetMin = new Vector2(34f, -gridTopInset + 2.5f);
         divRect.offsetMax = new Vector2(-46f, -gridTopInset + 4f);
 
-        // Grid επίπλων & κάτω ενδείξεις
+        // Grid επίπλων & inline pin note bar
         BuildScrollGrid(modalBg.transform, gridTopInset);
+        BuildPinNoteBar(modalBg.transform);
 
         _cards.Clear();
         _cardOrder.Clear();
@@ -653,11 +777,11 @@ public class PCFurnitureMenu : NetworkBehaviour
     {
         var scrollGo = new GameObject("ScrollView", typeof(RectTransform), typeof(ScrollRect));
         scrollGo.transform.SetParent(modalBg, false);
-        var scrollRectTf = scrollGo.GetComponent<RectTransform>();
-        scrollRectTf.anchorMin = Vector2.zero;
-        scrollRectTf.anchorMax = Vector2.one;
-        scrollRectTf.offsetMin = new Vector2(24f, 22f);
-        scrollRectTf.offsetMax = new Vector2(-36f, -topInset);
+        _scrollRectTf = scrollGo.GetComponent<RectTransform>();
+        _scrollRectTf.anchorMin = Vector2.zero;
+        _scrollRectTf.anchorMax = Vector2.one;
+        _scrollRectTf.offsetMin = new Vector2(24f, 22f);
+        _scrollRectTf.offsetMax = new Vector2(-36f, -topInset);
 
         var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D), typeof(Image));
         viewport.transform.SetParent(scrollGo.transform, false);
@@ -721,6 +845,52 @@ public class PCFurnitureMenu : NetworkBehaviour
         _emptyResultsLabel = CreateLabel("EmptyResults", viewport.transform, "No matching furniture found", 20f, FontStyles.Italic, TextMuted, TextAlignmentOptions.Center);
         StretchFull(_emptyResultsLabel.rectTransform);
         _emptyResultsLabel.gameObject.SetActive(false);
+    }
+
+    private void BuildPinNoteBar(Transform modalBg)
+    {
+        var bar = CreateImage("PinNoteBar", modalBg, _pillSprite, SearchBgColor, Image.Type.Sliced, raycastTarget: true);
+        var barRect = bar.rectTransform;
+        barRect.anchorMin = new Vector2(0f, 0f);
+        barRect.anchorMax = new Vector2(1f, 0f);
+        barRect.pivot = new Vector2(0.5f, 0f);
+        barRect.offsetMin = new Vector2(34f, 18f);
+        barRect.offsetMax = new Vector2(-34f, 64f);
+
+        var tagLabel = CreateLabel("PinNoteTag", bar.transform, "NOTE", 13.5f, FontStyles.Bold, TabActiveColor, TextAlignmentOptions.MidlineLeft);
+        var tagRect = tagLabel.rectTransform;
+        tagRect.anchorMin = new Vector2(0f, 0f);
+        tagRect.anchorMax = new Vector2(0f, 1f);
+        tagRect.pivot = new Vector2(0f, 0.5f);
+        tagRect.anchoredPosition = new Vector2(18f, 0f);
+        tagRect.sizeDelta = new Vector2(56f, 0f);
+
+        var textArea = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
+        textArea.transform.SetParent(bar.transform, false);
+        var areaRect = textArea.GetComponent<RectTransform>();
+        areaRect.anchorMin = Vector2.zero;
+        areaRect.anchorMax = Vector2.one;
+        areaRect.offsetMin = new Vector2(78f, 4f);
+        areaRect.offsetMax = new Vector2(-18f, -4f);
+
+        var placeholder = CreateLabel("Placeholder", textArea.transform, "Add an optional note for VR (max 120 chars)...", 15.5f, FontStyles.Italic, TextMuted, TextAlignmentOptions.MidlineLeft);
+        StretchFull(placeholder.rectTransform);
+
+        var inputText = CreateLabel("Text", textArea.transform, string.Empty, 16f, FontStyles.Normal, TextPrimary, TextAlignmentOptions.MidlineLeft);
+        StretchFull(inputText.rectTransform);
+
+        _pinNoteInput = bar.gameObject.AddComponent<TMP_InputField>();
+        _pinNoteInput.textViewport = areaRect;
+        _pinNoteInput.textComponent = inputText;
+        _pinNoteInput.placeholder = placeholder;
+        _pinNoteInput.caretColor = AccentColor;
+        _pinNoteInput.customCaretColor = true;
+        _pinNoteInput.selectionColor = new Color(0.85f, 0.61f, 0.32f, 0.35f);
+        _pinNoteInput.lineType = TMP_InputField.LineType.SingleLine;
+        _pinNoteInput.characterLimit = SharedScenePins.MaxNoteCharacters;
+
+        _pinNoteBar = bar.gameObject;
+        _pinNoteBar.SetActive(false);
     }
 
     private CardItem CreateFurnitureCard(FurnitureCatalog.Entry entry, Transform parent)
@@ -805,14 +975,65 @@ public class PCFurnitureMenu : NetworkBehaviour
         sendRect.anchorMin = sendRect.anchorMax = new Vector2(1f, 0f);
         sendRect.pivot = new Vector2(1f, 0f);
         sendRect.anchoredPosition = new Vector2(-20f, 20f);
-        sendRect.sizeDelta = new Vector2(220f, 38f);
+        sendRect.sizeDelta = new Vector2(226f, 38f);
 
-        var sendLabel = CreateLabel("Label", sendBtnGo.transform, $"Send to VR  :  <color={UITheme.HexGold}><b>Enter</b></color>", 14.5f, FontStyles.Normal, TextPrimary, TextAlignmentOptions.Center);
-        StretchFull(sendLabel.rectTransform);
+        _sendLabel = CreateLabel("Label", sendBtnGo.transform, $"Send to VR  :  <color={UITheme.HexGold}><b>Enter</b></color>", 14.5f, FontStyles.Normal, TextPrimary, TextAlignmentOptions.Center);
+        StretchFull(_sendLabel.rectTransform);
 
         var sendBtn = sendBtnGo.gameObject.AddComponent<Button>();
         sendBtn.targetGraphic = sendBtnGo;
         sendBtn.onClick.AddListener(() => { if (_open) _submitPending = true; });
+
+        // Pin-mode Ping VR button
+        var pingBtnGo = CreateImage("PingPinBtn", root, _pillSprite, UITheme.HudPillBg, Image.Type.Sliced, raycastTarget: true);
+        var pingRect = pingBtnGo.rectTransform;
+        pingRect.anchorMin = pingRect.anchorMax = new Vector2(1f, 0f);
+        pingRect.pivot = new Vector2(1f, 0f);
+        pingRect.anchoredPosition = new Vector2(-258f, 20f);
+        pingRect.sizeDelta = new Vector2(132f, 38f);
+
+        var pingLabel = CreateLabel("Label", pingBtnGo.transform, $"<color={UITheme.HexGold}><b>Ping VR</b></color>", 14.5f, FontStyles.Bold, TextPrimary, TextAlignmentOptions.Center);
+        StretchFull(pingLabel.rectTransform);
+
+        var pingBtn = pingBtnGo.gameObject.AddComponent<Button>();
+        pingBtn.targetGraphic = pingBtnGo;
+        pingBtn.onClick.AddListener(() =>
+        {
+            if (_open && _targetPinId.HasValue && SharedScenePins.Instance != null &&
+                SharedScenePins.Instance.PingPin(_targetPinId.Value))
+            {
+                SoundEffectsManager.PlayUIClick();
+                SetStatusMessage("Pinged VR!", 2f);
+            }
+            ClearUiSelection();
+        });
+        _pingPinBtn = pingBtnGo.gameObject;
+        _pingPinBtn.SetActive(false);
+
+        // Pin-mode Delete Pin button
+        var deleteBtnGo = CreateImage("DeletePinBtn", root, _pillSprite, UITheme.Hex(0x8C1D1D, 0.90f), Image.Type.Sliced, raycastTarget: true);
+        var deleteRect = deleteBtnGo.rectTransform;
+        deleteRect.anchorMin = deleteRect.anchorMax = new Vector2(1f, 0f);
+        deleteRect.pivot = new Vector2(1f, 0f);
+        deleteRect.anchoredPosition = new Vector2(-402f, 20f);
+        deleteRect.sizeDelta = new Vector2(132f, 38f);
+
+        var deleteLabel = CreateLabel("Label", deleteBtnGo.transform, "Delete Pin", 14.5f, FontStyles.Bold, TextPrimary, TextAlignmentOptions.Center);
+        StretchFull(deleteLabel.rectTransform);
+
+        var deleteBtn = deleteBtnGo.gameObject.AddComponent<Button>();
+        deleteBtn.targetGraphic = deleteBtnGo;
+        deleteBtn.onClick.AddListener(() =>
+        {
+            if (_open && _targetPinId.HasValue && SharedScenePins.Instance != null)
+            {
+                SharedScenePins.Instance.DeletePin(_targetPinId.Value);
+                SoundEffectsManager.PlayUIClick();
+                Close();
+            }
+        });
+        _deletePinBtn = deleteBtnGo.gameObject;
+        _deletePinBtn.SetActive(false);
     }
 
     #endregion
@@ -955,6 +1176,7 @@ public class PCFurnitureMenu : NetworkBehaviour
 
     private void OnDisable()
     {
+        if (_pinPopover != null) _pinPopover.Close();
         if (_open) Close();
         _mouseHeld = false;
         Restore();
@@ -966,6 +1188,7 @@ public class PCFurnitureMenu : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        if (_pinPopover != null) _pinPopover.Close();
         if (_open) Close();
         _mouseHeld = false;
         Restore();
@@ -973,6 +1196,8 @@ public class PCFurnitureMenu : NetworkBehaviour
         _submit?.Disable();
         _cancel?.Disable();
         _mouse?.Disable();
+        if (_pinPopover != null) Destroy(_pinPopover.gameObject);
+        _pinPopover = null;
         if (_menu != null) Destroy(_menu);
         _menu = null;
         _cards.Clear();
@@ -982,6 +1207,7 @@ public class PCFurnitureMenu : NetworkBehaviour
 
     public override void OnDestroy()
     {
+        if (_pinPopover != null) Destroy(_pinPopover.gameObject);
         if (_menu != null) Destroy(_menu);
         if (_modalSprite != null) Destroy(_modalSprite);
         if (_modalTex != null) Destroy(_modalTex);

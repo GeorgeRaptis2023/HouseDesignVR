@@ -42,7 +42,7 @@ public class ScenePinTool : NetworkBehaviour
     private void Awake()
     {
         _pcArm = new InputAction("Toggle PC pin", InputActionType.Button, "<Keyboard>/p");
-        _vrArm = new InputAction("Toggle VR pin", InputActionType.Button, "<XRController>{RightHand}/secondaryButton");
+        _vrArm = new InputAction("Toggle VR pin", InputActionType.Button, "<XRController>{LeftHand}/secondaryButton");
         _click = new InputAction("Place PC pin", InputActionType.Button, "<Mouse>/leftButton");
         _trigger = new InputAction("Place VR pin", InputActionType.Button, "<XRController>{RightHand}/{TriggerButton}");
         _pointer = new InputAction("Pin pointer", InputActionType.Value, "<Mouse>/position");
@@ -115,6 +115,7 @@ public class ScenePinTool : NetworkBehaviour
     {
         if (FurnitureHandleInteractor.PCEditingActive ||
             PCFurnitureMenu.IsOpen ||
+            PCPinPopover.IsOpen ||
             PCVRRelocator.PCPlacementActive)
         {
             return true;
@@ -162,7 +163,7 @@ public class ScenePinTool : NetworkBehaviour
                 _pcGrabber.enabled = false;
             }
 
-            NetworkUI.ShowModeHint($"<color={UITheme.HexGold}><b>PIN</b></color>  •  Click a surface to place a pin  (<color={UITheme.HexGold}><b>P / Esc</b></color> cancel)");
+            NetworkUI.ShowModeHint($"<color={UITheme.HexGold}><b>PIN</b></color>  •  Click surface to place a placeholder pin  (<color={UITheme.HexGold}><b>P / Esc</b></color> cancel)");
         }
         else if (_wallPainter != null && !_paintSuppressed)
         {
@@ -247,7 +248,7 @@ public class ScenePinTool : NetworkBehaviour
                 ray = new Ray(origin.position, origin.forward);
             }
 
-            valid = Physics.Raycast(ray, out surface, IsPC ? state.PCReach : state.VRReach, IsPC ? _pcMask : ~0, QueryTriggerInteraction.Ignore);
+            valid = SharedScenePins.RaycastIgnoringPins(ray, IsPC ? state.PCReach : state.VRReach, IsPC ? _pcMask : ~0, out surface);
         }
 
         if (_preview != null)
