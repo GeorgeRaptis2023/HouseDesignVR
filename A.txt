@@ -9,11 +9,13 @@ public class PlayerLocalSetup : NetworkBehaviour
     [Tooltip("AudioListeners and Movement scripts that should only run for the local owner")]
     public Behaviour[] componentsToDisable;
 
+    [Tooltip("Controller meshes/visuals hidden on remote views when the body avatar is active")]
+    public GameObject[] remoteControllerVisuals;
+
     public override void OnNetworkSpawn()
     {
         if (IsOwner)
         {
-            // Turn off the temporary lobby VR rig / camera so your networked player takes over
             GameObject lobbyRig = GameObject.Find("LobbyXROrigin");
             if (lobbyRig != null)
             {
@@ -39,6 +41,18 @@ public class PlayerLocalSetup : NetworkBehaviour
                 {
                     component.enabled = false;
                 }
+            }
+        }
+    }
+
+    public void SetRemoteControllersVisible(bool visible)
+    {
+        if (remoteControllerVisuals == null) return;
+        foreach (var visual in remoteControllerVisuals)
+        {
+            if (visual != null)
+            {
+                visual.SetActive(visible);
             }
         }
     }
