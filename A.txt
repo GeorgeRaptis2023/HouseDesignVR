@@ -1,0 +1,82 @@
+// Add these two namespaces at the very top of NetworkUI.cs:
+// using UnityEngine.XR;
+// using UnityEngine.XR.Interaction.Toolkit.UI;
+
+private void UpdatePreviewCamera()
+{
+    // Do not orbit the camera when inside a VR headset (the headset controls the camera)
+    if (XRSettings.isDeviceActive) return;
+
+    if (_previewCamera == null)
+    {
+        var mainGo = GameObject.Find("Main Camera");
+        if (mainGo != null) _previewCamera = mainGo.GetComponent<Camera>();
+        if (_previewCamera == null) _previewCamera = Camera.main;
+    }
+    if (_previewCamera == null || !_previewCamera.isActiveAndEnabled) return;
+
+    if (!_previewConfigured)
+    {
+        int invisibleLayer = LayerMask.NameToLayer("PCInvisible");
+        if (invisibleLayer >= 0)
+        {
+            _previewCamera.cullingMask &= ~(1 << invisibleLayer);
+        }
+        _previewConfigured = true;
+    }
+
+    _previewAngle += PreviewOrbitSpeed * Time.unscaledDeltaTime;
+    float rad = _previewAngle * Mathf.Deg2Rad;
+    Vector3 pos = new Vector3(
+        Mathf.Sin(rad) * PreviewRadius,
+        PreviewHeight,
+        -Mathf.Cos(rad) * PreviewRadius);
+    _previewCamera.transform.position = pos;
+    _previewCamera.transform.LookAt(PreviewTarget, Vector3.up);
+}
+
+private void BuildUI()
+{
+    bool isVR = XRSettings.isDeviceActive;
+
+    var root = new GameObject("HouseDesignUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+    _canvas = root.GetComponent<Canvas>();
+
+    if (isVR)
+    {
+        // World Space floating panel 2.5m in front of the VR lobby spawn point (2, 0, 0)
+        _canvas.renderMode = RenderMode.WorldSpace;
+        _canvas.worldCamera = Camera.main;
+
+        // Required for Quest XR Ray Interactors to point and click UI buttons
+        root.AddComponent<TrackedDeviceGraphicRaycaster>();
+
+        var rect = root.GetComponent<RectTransform>();
+        rect.sizeDelta = new Vector2(600f, 520f);
+        rect.position = new Vector3(2f, 1.4f, 2.5f);
+        rect.rotation = Quaternion.identity;
+        rect.localScale = new Vector3(0.002f, 0.002f, 0.002f);
+    }
+    else
+    {
+        // Standard 2D overlay for PC Host
+        _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        _canvas.sortingOrder = 50;
+        root.AddComponent<GraphicRaycaster>();
+
+        var scaler = root.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+    }
+
+    BuildStartOverlay(root.transform);
+    BuildPcHud(root.transform);
+
+    // In VR World Space, make the dark backdrop transparent so it doesn't put a gray wall in front of the room
+    if (isVR && _startOverlay != null && _startOverlay.TryGetComponent<Image>(out var backdropImg))
+    {
+        backdropImg.color = new Color(0f, 0f, 0f, 0f);
+        backdropImg.raycastTarget = false;
+    }
+}
