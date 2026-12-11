@@ -68,7 +68,7 @@ public class WallPaintingTests
             go.transform.localScale = new Vector3(10, 5, 0.5f);
             var wall = go.AddComponent(Type("PaintableWall"));
             Type("PaintableWall").GetMethod("Awake", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(wall, null);
-            Type("PaintableWall").GetMethod("Initialize").Invoke(wall, new object[] { 0, material });
+            Type("PaintableWall").GetMethod("Initialize").Invoke(wall, new object[] { 0, material, -1 });
             mesh = go.GetComponent<MeshFilter>().sharedMesh;
             Type("PaintableWall").GetMethod("ApplyColor").Invoke(wall, new object[] { 4, Color.blue });
             for (int face = 0; face < 6; face++)

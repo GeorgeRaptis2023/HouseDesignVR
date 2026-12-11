@@ -42,7 +42,7 @@ public class ScenePinTool : NetworkBehaviour
     private void Awake()
     {
         _pcArm = new InputAction("Toggle PC pin", InputActionType.Button, "<Keyboard>/p");
-        _vrArm = new InputAction("Toggle VR pin", InputActionType.Button, "<XRController>{RightHand}/secondaryButton");
+        _vrArm = new InputAction("Toggle VR pin", InputActionType.Button, "<XRController>{LeftHand}/secondaryButton");
         _click = new InputAction("Place PC pin", InputActionType.Button, "<Mouse>/leftButton");
         _trigger = new InputAction("Place VR pin", InputActionType.Button, "<XRController>{RightHand}/{TriggerButton}");
         _pointer = new InputAction("Pin pointer", InputActionType.Value, "<Mouse>/position");
