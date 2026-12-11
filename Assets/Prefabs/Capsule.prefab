@@ -163,6 +163,7 @@ GameObject:
   - component: {fileID: 8133614009081173542}
   - component: {fileID: 3027341550928869548}
   - component: {fileID: 4215955198824557784}
+  - component: {fileID: 7769616032117165424}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -561,3 +562,33 @@ MonoBehaviour:
   _rightHand: {fileID: 0}
   _rightInteractor: {fileID: 0}
   _font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+--- !u!114 &7769616032117165424
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4673092000413781814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 489ddd9d269da1a4899d008d4b7c8725, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PCTrellisSpawnerTool
+  ShowTopMostFoldoutHeaderGroup: 1
+  _playerCamera: {fileID: 5967489656456061762}
+  _grabber: {fileID: 6089072602970053274}
+  _generatedObjectPrefab: {fileID: 1106247323026571291, guid: 0bcb0830ca040ab419818306e6bc2e01, type: 3}
+  _hfSpaceBaseUrl: https://trellis-community-trellis.hf.space
+  _hfToken: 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
+  _runPreprocessIfAvailable: 1
+  _seed: 0
+  _resolution: 1024
+  _ssGuidanceStrength: 7.5
+  _ssSamplingSteps: 12
+  _slatGuidanceStrength: 3
+  _slatSamplingSteps: 12
+  _meshSimplifyTarget: 100000
+  _meshSimplify: 0.95
+  _textureSize: 1024
+  _spawnDistanceFromCenter: 2
+  _fallbackSurfaceOffset: 0.2
