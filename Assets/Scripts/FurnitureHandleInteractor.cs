@@ -40,7 +40,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         ContinuousSize = 5,
         ContinuousSmoothRotation = 6,
         DiscreteModelCone = 7,
-        DiscreteTintCone = 8
+        DiscreteTintCone = 8,
+        DiscretePinPrefab = 9,
+        DiscreteFinishY = 10,
+        DiscretePinCategory = 11
     }
 
     private struct TearSpec
@@ -92,6 +95,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     [SerializeField] private float _rayGrabDistance = 1.5f;
     [SerializeField] private float _deadzone = 0.08f;
     [SerializeField] private float _regionStep = 0.085f;
+    [SerializeField] private float _maxDiscretePullSpan = PullStringEvaluator.DefaultMaxDiscretePullSpan;
     [SerializeField] private float _invalidPushThreshold = 0.025f;
     [SerializeField] private float _cancelSupinationAngle = 105f;
     [SerializeField] private float _cancelExitSupinationAngle = 82f;
@@ -114,7 +118,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     public static bool PCEditingActive => false;
     public static bool VRCardActive { get; private set; }
-    public bool IsCardOpen => _cardRoot != null && _cardRoot.activeSelf && (_target != null || _cccColorMode);
+    public bool IsCardOpen => _cardRoot != null && _cardRoot.activeSelf && (_target != null || _cccColorMode || _pinMode);
 
     private const int IterationCount = 12;
     private const int MaxTearSlots = 4;
@@ -146,6 +150,29 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private float _preGrabSat = 0.75f;
     private ContinuousAngleEvaluation _lastYCccEval;
     private TMPro.TextMeshPro _yContinuousReadout;
+
+    // Pin DDC placeholder state (pull length = prefab, X = continuous Y-rot, Y = discrete Finish)
+    private bool _pinMode;
+    private uint _targetPinId;
+    private uint _pinRevision;
+    private string _pinNoteText = string.Empty;
+    private float _pinBaseYaw;
+    private float _pinLiveWorldYaw;
+    private readonly List<FurnitureCatalog.Entry> _pinPrefabs = new List<FurnitureCatalog.Entry>();
+    private readonly List<string> _pinCategories = new List<string>();
+    private readonly Dictionary<string, int> _pinCategoryCounts = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+    private FurnitureCatalog.Entry _pinLiveEntry;
+    private bool _pinCommitWaiting;
+    private double _pinCommitDeadline;
+    private string _pinStatusNotice = string.Empty;
+    private double _pinStatusNoticeUntil;
+    private bool _pinPreviewBlocked;
+    private string _pinPreviewModelId;
+    private int _pinPreviewFinishApplied = -1;
+    private GameObject _pinPreviewInstance;
+    private readonly List<(MeshRenderer Renderer, Material[] Originals)> _pinPreviewRenderers = new List<(MeshRenderer, Material[])>();
+    private readonly Collider[] _pinOverlaps = new Collider[128];
+    private SharedScenePins _subscribedPins;
 
     // Optimistic commit values (prevent 1-frame RTT flicker on mini display)
     private int? _optFinish;
@@ -238,6 +265,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private static readonly Color CardSurfaceColor = new Color(0.94f, 0.96f, 0.98f, 1f);
     private static readonly Color AnchorPadColor = new Color(0.24f, 0.29f, 0.36f, 1f);
     private static readonly Color DisplayNormalBg = new Color(0.08f, 0.11f, 0.16f, 1f);
+    private static readonly Color DisplayLockedBg = new Color(0.14f, 0.16f, 0.20f, 1f);
     private static readonly Color DisplayCancelBg = new Color(0.32f, 0.06f, 0.08f, 1f);
     private static readonly Color DisplayWarningBg = new Color(0.34f, 0.17f, 0.04f, 1f);
     private static readonly Color TeardropDiscreteColor = new Color(0.16f, 0.66f, 0.88f, 1f);
@@ -347,18 +375,34 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         VRCardActive = true;
 
         // 2. Auto-close if target despawned or VR player walked away
-        if ((!_cccColorMode && (_target == null || !_target.IsSpawned)) || ShouldAutoClose())
+        if (_pinMode)
+        {
+            AttachPinReplyListener();
+            if (!SyncActivePinState() || ShouldAutoClose())
+            {
+                CloseCard();
+                return;
+            }
+            if (_pinCommitWaiting && Time.unscaledTimeAsDouble > _pinCommitDeadline)
+            {
+                _pinCommitWaiting = false;
+                ClearPinPreview();
+                SetPinVisualHidden(false);
+                SetPinNotice("Spawn timed out.");
+            }
+        }
+        else if ((!_cccColorMode && (_target == null || !_target.IsSpawned)) || ShouldAutoClose())
         {
             CloseCard();
             return;
         }
 
-        // 3. Cycle between the 10 showcase iterations via Right/Left Trigger (furniture mode only)
+        // 3. Cycle between the 12 showcase iterations via Right/Left Trigger (furniture mode only)
         if (_cycleDeltaPending != 0 && !_pulling)
         {
             int delta = _cycleDeltaPending;
             _cycleDeltaPending = 0;
-            if (!_cccColorMode && !IsInteractorBusy())
+            if (!_cccColorMode && !_pinMode && !IsInteractorBusy())
             {
                 int next = ((int)_iteration + delta + IterationCount) % IterationCount;
                 _iteration = (ShowcaseIteration)next;
@@ -368,7 +412,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
         // 4. Smoothly glide card back/forward when transitioning between continuous & discrete tears
         UpdateCardGlide();
-        if (!_cccColorMode) RefreshOptimisticCommits();
+        if (!_cccColorMode && !_pinMode) RefreshOptimisticCommits();
 
         // 5. Active pull loop
         if (_pulling)
@@ -379,12 +423,18 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 return;
             }
             if (_cccColorMode) UpdateCCCActivePull();
+            else if (_pinMode)
+            {
+                if (_pinPrefabs.Count == 0) UpdatePinCategoryPull();
+                else UpdatePinActivePull();
+            }
             else UpdateActivePull();
             return;
         }
 
         // 6. Idle visual refresh
         if (_cccColorMode) UpdateCCCIdleVisuals();
+        else if (_pinMode) UpdatePinIdleVisuals();
         else UpdateIdleVisuals();
 
         // 7. Deferred Grip pickup check
@@ -412,7 +462,18 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private bool ShouldAutoClose()
     {
         Vector3 headPos = _camera.transform.position;
-        if (!_cccColorMode && _target != null && Vector3.Distance(headPos, _target.transform.position) > _autoCloseTargetDistance) return true;
+        if (_pinMode)
+        {
+            if (SharedScenePins.Instance != null && SharedScenePins.Instance.TryGetPin(_targetPinId, out var pin) &&
+                Vector3.Distance(headPos, pin.Position) > _autoCloseTargetDistance)
+            {
+                return true;
+            }
+        }
+        else if (!_cccColorMode && _target != null && Vector3.Distance(headPos, _target.transform.position) > _autoCloseTargetDistance)
+        {
+            return true;
+        }
         float closest = Vector3.Distance(headPos, _cardSpawnPos);
         for (int i = 0; i < _activeSlotCount; i++)
         {
@@ -429,13 +490,26 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         Ray ray = CurrentControllerRay();
         if (Physics.Raycast(ray, out var hit, _selectRange, ~0, QueryTriggerInteraction.Ignore))
         {
+            var pinTarget = hit.collider.GetComponentInParent<ScenePinTarget>();
+            if (pinTarget != null && SharedScenePins.Instance != null && SharedScenePins.Instance.IsSpawned)
+            {
+                if (IsCardOpen && _pinMode && _targetPinId == pinTarget.PinId)
+                {
+                    CloseCard();
+                    return;
+                }
+
+                OpenPinCard(pinTarget, ray);
+                return;
+            }
+
             var customizer = hit.collider.GetComponentInParent<NetworkFurnitureCustomizer>();
             if (customizer != null && customizer.IsSpawned)
             {
                 var grabbable = customizer.GetComponent<NetworkGrabbable>();
                 if (grabbable != null && grabbable.IsHeld) return;
 
-                if (IsCardOpen && !_cccColorMode && _target == customizer)
+                if (IsCardOpen && !_cccColorMode && !_pinMode && _target == customizer)
                 {
                     CloseCard();
                     return;
@@ -446,14 +520,98 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             }
         }
 
-        // Not aiming at furniture: close if a card is already open, otherwise spawn the standalone CCC color card!
+        // Not aiming at pin or furniture: close if a card is already open, otherwise spawn the standalone CCC color card!
         if (IsCardOpen) CloseCard();
         else OpenCCCColorCard(ray);
+    }
+
+    private void OpenPinCard(ScenePinTarget pinTarget, Ray aimRay)
+    {
+        if (_target != null) _target.ClearLocalCompositePreview();
+        ClearPinPreview();
+        SetPinVisualHidden(false);
+
+        _target = null;
+        _cccColorMode = false;
+        _pinMode = true;
+        _targetPinId = pinTarget.PinId;
+        _pinRevision = uint.MaxValue;
+        _pinCommitWaiting = false;
+        _pinStatusNotice = string.Empty;
+        _pinStatusNoticeUntil = 0;
+        _pulling = false;
+        _activeSlotIndex = -1;
+        _cancelArmed = false;
+        _gripPressFrame = -1;
+        _cardReceded = false;
+        _cardGliding = false;
+
+        // Default 0° yaw faces the VR player smoothly so X-axis rotation is intuitive.
+        Vector3 toHead = _camera.transform.position - pinTarget.Record.Position;
+        toHead.y = 0f;
+        _pinBaseYaw = toHead.sqrMagnitude > 0.001f ? Quaternion.LookRotation(toHead.normalized, Vector3.up).eulerAngles.y : 0f;
+
+        EnsureWidgetBuilt();
+        EnsureLengthPoolSize(SharedScenePins.MaxPinPrefabs);
+        EnsureArcPools();
+        PositionCardInFrontOfHead(aimRay);
+
+        _activeSlotCount = 1;
+        _cardBodyFilter.sharedMesh = FurnitureHandleMeshes.BusinessCardMesh;
+        _miniDisplayRoot.localPosition = new Vector3(-0.058f, 0f, 0f);
+
+        for (int i = 0; i < _slots.Count; i++)
+        {
+            var slot = _slots[i];
+            bool active = i == 0;
+            slot.PadObject.SetActive(active);
+            slot.TeardropTransform.gameObject.SetActive(active);
+            slot.IsSuspended = false;
+            if (!active) continue;
+
+            slot.Spec = CreatePinSlotSpec(hasPrefabs: false);
+            slot.PadObject.transform.localPosition = new Vector3(slot.Spec.CardXY.x, slot.Spec.CardXY.y, -0.0052f);
+            slot.AnchorTransform.localPosition = new Vector3(slot.Spec.CardXY.x, slot.Spec.CardXY.y, -0.0082f);
+            slot.Handle.Initialize(null, 0);
+            ResetSlotTeardropToPad(slot);
+        }
+
+        AttachPinReplyListener();
+        SyncActivePinState();
+        HideAllActivePullVisuals();
+        UpdatePinIdleVisuals();
+    }
+
+    private static TearSpec CreatePinSlotSpec(bool hasPrefabs)
+    {
+        if (hasPrefabs)
+        {
+            return new TearSpec
+            {
+                ShortTitle = "PIN · DDC",
+                CardXY = new Vector2(0.074f, 0f),
+                LengthAxis = AxisBinding.DiscretePinPrefab,
+                XAxis = AxisBinding.ContinuousSmoothRotation,
+                YAxis = AxisBinding.DiscreteFinishY
+            };
+        }
+        return new TearSpec
+        {
+            ShortTitle = "PIN · CAT",
+            CardXY = new Vector2(0.074f, 0f),
+            LengthAxis = AxisBinding.DiscretePinCategory,
+            XAxis = AxisBinding.None,
+            YAxis = AxisBinding.None
+        };
     }
 
     private void OpenCCCColorCard(Ray aimRay)
     {
         if (_target != null) _target.ClearLocalCompositePreview();
+        ClearPinPreview();
+        SetPinVisualHidden(false);
+        _pinMode = false;
+        _pinCommitWaiting = false;
         _target = null;
         _cccColorMode = true;
         _pulling = false;
@@ -525,6 +683,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private void OpenCard(NetworkFurnitureCustomizer target, Ray aimRay)
     {
         if (_target != null && _target != target) _target.ClearLocalCompositePreview();
+        ClearPinPreview();
+        SetPinVisualHidden(false);
+        _pinMode = false;
+        _pinCommitWaiting = false;
 
         _cccColorMode = false;
         _target = target;
@@ -549,8 +711,16 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     {
         if (_pulling) EndPull(commit: false);
         if (_target != null) _target.ClearLocalCompositePreview();
+        ClearPinPreview();
+        SetPinVisualHidden(false);
+        DetachPinReplyListener();
         _target = null;
         _cccColorMode = false;
+        _pinMode = false;
+        _pinCommitWaiting = false;
+        _pinPrefabs.Clear();
+        _pinLiveEntry = null;
+        _pinStatusNotice = string.Empty;
         _activeSlotIndex = -1;
         _optFinish = null;
         _optTint = null;
@@ -736,6 +906,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private void TryBeginPull()
     {
         if (!IsCardOpen || IsInteractorBusy()) return;
+        if (_pinMode && (_pinCommitWaiting || (_pinPrefabs.Count == 0 && _pinCategories.Count == 0))) return;
 
         // Pick closest teardrop within direct hand proximity, falling back to short controller raycast
         int pickedSlot = -1;
@@ -768,10 +939,15 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
         if (pickedSlot < 0) return;
 
-        if (!_cccColorMode)
+        if (!_cccColorMode && !_pinMode)
         {
             RefreshOptionCaches();
             EnsureLengthPoolSize(Mathf.Max(6, _linearModels.Count));
+        }
+        else if (_pinMode)
+        {
+            int neededPool = Mathf.Max(SharedScenePins.MaxPinPrefabs, Mathf.Max(_pinPrefabs.Count, _pinCategories.Count + 1));
+            EnsureLengthPoolSize(neededPool);
         }
         EnsureArcPools();
 
@@ -813,6 +989,19 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 _preGrabDir = toTear.sqrMagnitude > 0.0004f ? toTear.normalized : cardOutward;
             }
             UpdateCCCActivePull();
+            return;
+        }
+
+        if (_pinMode)
+        {
+            if (_cardReceded)
+            {
+                for (int i = 0; i < _activeSlotCount; i++) _slots[i].IsSuspended = false;
+                StartCardGlide(_cardSpawnPos, recededAfter: false);
+            }
+            _activeAnchorTargetWorld = _cardGlideTargetPos + (_cardRoot.transform.rotation * activeSlot.AnchorTransform.localPosition);
+            if (_pinPrefabs.Count == 0) UpdatePinCategoryPull();
+            else UpdatePinActivePull();
             return;
         }
 
@@ -1053,6 +1242,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             case AxisBinding.DiscreteModel: return _linearModels.Count;
             case AxisBinding.DiscreteSnapRotation: return LengthSnapRotationOptions.Length;
             case AxisBinding.DiscreteTint: return NetworkFurnitureCustomizer.TintNames.Length;
+            case AxisBinding.DiscretePinPrefab: return _pinPrefabs.Count;
+            case AxisBinding.DiscretePinCategory: return 1 + _pinCategories.Count;
             default: return 0;
         }
     }
@@ -1069,6 +1260,12 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 return index >= 0 && index < LengthSnapRotationOptions.Length ? FormatRotationStep(LengthSnapRotationOptions[index]) : "";
             case AxisBinding.DiscreteTint:
                 return index >= 0 && index < NetworkFurnitureCustomizer.TintNames.Length ? NetworkFurnitureCustomizer.TintNames[index] : "";
+            case AxisBinding.DiscretePinPrefab:
+                return index >= 0 && index < _pinPrefabs.Count ? ShortenLabel(_pinPrefabs[index].DisplayName, 11) : "";
+            case AxisBinding.DiscretePinCategory:
+                if (index == 0) return "None";
+                int catIdx = index - 1;
+                return catIdx >= 0 && catIdx < _pinCategories.Count ? ShortenLabel(FormatCategoryLabel(_pinCategories[catIdx]), 11) : "";
             default: return "";
         }
     }
@@ -1154,8 +1351,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             case AxisBinding.ContinuousSize: return _sizeBlocked;
             case AxisBinding.DiscreteModel:
             case AxisBinding.DiscreteModelCone: return _modelBlocked;
+            case AxisBinding.DiscretePinPrefab: return _pinPreviewBlocked;
             case AxisBinding.DiscreteSnapRotation:
-            case AxisBinding.ContinuousSmoothRotation: return _rotationBlocked;
+            case AxisBinding.ContinuousSmoothRotation: return _rotationBlocked || (_pinMode && _pinPreviewBlocked);
+            case AxisBinding.DiscreteFinishY: return _pinMode && _pinPreviewBlocked;
             default: return false;
         }
     }
@@ -1228,7 +1427,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         }
         else if (spec.XAxis == AxisBinding.ContinuousSmoothRotation)
         {
-            bool xRed = _cancelArmed || _rotationBlocked;
+            bool xRed = _cancelArmed || _rotationBlocked || (_pinMode && _pinPreviewBlocked);
             Color xColor = xRed ? StringRedColor : XArcColor;
             _xArcLine.enabled = true;
             DrawSemicircleArc(_xArcLine, anchorPos, cardRight, cardOutward, radius, xColor);
@@ -1296,6 +1495,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             case AxisBinding.DiscreteModel: leftCount = _leftModels.Count; rightCount = _rightModels.Count; break;
             case AxisBinding.DiscreteTint: leftCount = _leftTints.Count; rightCount = _rightTints.Count; break;
             case AxisBinding.DiscreteSnapRotation: leftCount = 4; rightCount = 4; break;
+            case AxisBinding.DiscreteFinishY:
+                leftCount = PullStringEvaluator.FinishArcDownCount;
+                rightCount = PullStringEvaluator.FinishArcUpCount;
+                break;
             default: leftCount = rightCount = 0; break;
         }
     }
@@ -1312,6 +1515,13 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 return tint >= 0 && tint < NetworkFurnitureCustomizer.TintNames.Length ? NetworkFurnitureCustomizer.TintNames[tint] : "";
             case AxisBinding.DiscreteSnapRotation:
                 return FormatRotationStep(step * 45f);
+            case AxisBinding.DiscreteFinishY:
+            {
+                int finishIdx = PullStringEvaluator.ResolveFinishFromYStep(step);
+                return finishIdx >= 0 && finishIdx < NetworkFurnitureCustomizer.FinishNames.Length
+                    ? NetworkFurnitureCustomizer.FinishNames[finishIdx]
+                    : "";
+            }
             default: return "";
         }
     }
@@ -1548,8 +1758,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     private void UpdateLengthDiscreteMarkers(
         AxisBinding lengthAxis, Vector3 anchorPos, Vector3 pullDir, float pullLen,
-        bool showMarkers, int reachedCount, int activeRegion, bool isRed, bool useProtractor)
+        bool showMarkers, int reachedCount, int activeRegion, bool isRed, bool useProtractor,
+        float stepSizeOverride = -1f)
     {
+        float effectiveStep = stepSizeOverride > 0.001f ? stepSizeOverride : _regionStep;
         Vector3 headPos = _camera.transform.position;
         Vector3 labelUp = Vector3.ProjectOnPlane(Vector3.up, pullDir);
         if (labelUp.sqrMagnitude < 0.001f) labelUp = _cardRoot.transform.up;
@@ -1559,10 +1771,14 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         tickPerp.Normalize();
 
         int maxOptions = LengthOptionCount(lengthAxis);
+        bool denseString = maxOptions > 8;
+        int labelWindow = effectiveStep < 0.028f ? 0 : 1;
+
         for (int i = 0; i < _lengthSpheres.Count; i++)
         {
             bool visible = showMarkers && i < reachedCount && i < maxOptions;
-            _lengthLabels[i].gameObject.SetActive(visible);
+            bool showLabel = visible && (!denseString || activeRegion < 0 || Mathf.Abs(i - activeRegion) <= labelWindow);
+            _lengthLabels[i].gameObject.SetActive(showLabel);
             if (!visible)
             {
                 _lengthSpheres[i].SetActive(false);
@@ -1570,7 +1786,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 continue;
             }
 
-            float boundaryDist = PullStringEvaluator.BoundaryDistance(i, _deadzone, _regionStep);
+            float boundaryDist = PullStringEvaluator.BoundaryDistance(i, _deadzone, effectiveStep);
             Vector3 boundaryPos = anchorPos + pullDir * boundaryDist;
 
             bool isActive = i == activeRegion;
@@ -1581,9 +1797,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 _lengthSpheres[i].SetActive(false);
                 var tick = _lengthTicks[i];
                 tick.enabled = true;
-                tick.SetPosition(0, boundaryPos - tickPerp * _protractorTickHalfLength);
-                tick.SetPosition(1, boundaryPos + tickPerp * _protractorTickHalfLength);
-                tick.widthMultiplier = isActive ? 0.0040f : 0.0028f;
+                float tickHalf = denseString && !isActive ? _protractorTickHalfLength * 0.65f : _protractorTickHalfLength;
+                tick.SetPosition(0, boundaryPos - tickPerp * tickHalf);
+                tick.SetPosition(1, boundaryPos + tickPerp * tickHalf);
+                tick.widthMultiplier = isActive ? 0.0040f : (denseString ? 0.0018f : 0.0028f);
                 SetRendererColor(tick, markerColor);
             }
             else
@@ -1594,7 +1811,9 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 SetRendererColor(_lengthSphereRenderers[i], markerColor);
             }
 
-            float labelDist = PullStringEvaluator.RegionLabelDistance(i, pullLen, _deadzone, _regionStep);
+            if (!showLabel) continue;
+
+            float labelDist = PullStringEvaluator.RegionLabelDistance(i, pullLen, _deadzone, effectiveStep);
             Vector3 labelPos = anchorPos + pullDir * labelDist + labelUp * 0.028f;
             var label = _lengthLabels[i];
             label.transform.position = labelPos;
@@ -1923,6 +2142,590 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         UpdateCCCDisplay(displayColor, _liveHue, _liveSat, _liveLum, _cancelArmed);
     }
 
+    // -------------------------------------------------------------------------
+    // PIN DDC PLACEHOLDER MODE (Length = Prefab, X = Continuous Y-Rot, Y = Finish)
+    // -------------------------------------------------------------------------
+
+    private void AttachPinReplyListener()
+    {
+        var pins = SharedScenePins.Instance;
+        if (_subscribedPins == pins) return;
+        DetachPinReplyListener();
+        if (pins != null)
+        {
+            _subscribedPins = pins;
+            _subscribedPins.PinCommitReplied += OnPinCommitReplied;
+        }
+    }
+
+    private void DetachPinReplyListener()
+    {
+        if (_subscribedPins != null)
+        {
+            _subscribedPins.PinCommitReplied -= OnPinCommitReplied;
+            _subscribedPins = null;
+        }
+    }
+
+    private void OnPinCommitReplied(uint pinId, bool success, string message)
+    {
+        if (!_pinMode || pinId != _targetPinId) return;
+        _pinCommitWaiting = false;
+        if (success)
+        {
+            CloseCard();
+            return;
+        }
+
+        ClearPinPreview();
+        SetPinVisualHidden(false);
+        SetPinNotice(string.IsNullOrEmpty(message) ? "Placement blocked." : message);
+    }
+
+    private void SetPinNotice(string message)
+    {
+        _pinStatusNotice = message ?? string.Empty;
+        _pinStatusNoticeUntil = string.IsNullOrEmpty(_pinStatusNotice) ? 0 : Time.unscaledTimeAsDouble + 2.5;
+    }
+
+    private bool SyncActivePinState()
+    {
+        var pins = SharedScenePins.Instance;
+        if (pins == null || !pins.IsSpawned || !pins.TryGetPin(_targetPinId, out var pin))
+        {
+            return false;
+        }
+
+        if (pin.Revision != _pinRevision)
+        {
+            if (_pulling) EndPull(commit: false);
+
+            _pinRevision = pin.Revision;
+            _pinNoteText = pin.NoteText.ToString().Trim();
+            _pinPrefabs.Clear();
+            _pinCategories.Clear();
+            _pinCategoryCounts.Clear();
+
+            var catalog = FurniturePaletteState.Instance != null ? FurniturePaletteState.Instance.Catalog : null;
+            if (catalog != null)
+            {
+                SharedScenePins.CollectPinPrefabs(pin, catalog, _pinPrefabs);
+                SharedScenePins.CollectCatalogCategories(catalog, _pinCategories);
+                var entries = catalog.Entries;
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    string c = entries[i].Category != null ? entries[i].Category.Trim() : string.Empty;
+                    if (string.IsNullOrEmpty(c)) continue;
+                    _pinCategoryCounts[c] = _pinCategoryCounts.TryGetValue(c, out int n) ? n + 1 : 1;
+                }
+            }
+
+            if (_pinPrefabs.Count > 0) _pinCommitWaiting = false;
+
+            if (_slots.Count > 0)
+            {
+                _slots[0].Spec = CreatePinSlotSpec(hasPrefabs: _pinPrefabs.Count > 0);
+            }
+
+            int neededPool = Mathf.Max(SharedScenePins.MaxPinPrefabs, Mathf.Max(_pinPrefabs.Count, _pinCategories.Count + 1));
+            EnsureLengthPoolSize(neededPool);
+            if (!_pulling) UpdatePinIdleVisuals();
+        }
+        return true;
+    }
+
+    private float CurrentPinRegionStep() =>
+        PullStringEvaluator.ComputeDiscreteStepSize(_pinPrefabs.Count, _regionStep, _maxDiscretePullSpan);
+
+    private float CurrentCategoryRegionStep() =>
+        PullStringEvaluator.ComputeDiscreteStepSize(1 + _pinCategories.Count, _regionStep, _maxDiscretePullSpan);
+
+    private static string FormatCategoryLabel(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        if (string.Equals(raw.Trim(), "Cushioins", System.StringComparison.OrdinalIgnoreCase)) return "Cushions";
+        return raw.Trim();
+    }
+
+    private void UpdatePinCategoryPull()
+    {
+        if (_pinCategories.Count == 0 || SharedScenePins.Instance == null ||
+            !SharedScenePins.Instance.TryGetPin(_targetPinId, out _))
+        {
+            EndPull(commit: false);
+            return;
+        }
+
+        var slot = _slots[0];
+        Vector3 cardUp = _cardRoot.transform.up;
+        Vector3 cardOutward = -_cardRoot.transform.forward;
+        Vector3 visualAnchor = slot.AnchorTransform.position;
+        Vector3 evalAnchor = _activeAnchorTargetWorld;
+        Vector3 handTargetPos = _rightHand.position + _rightHand.rotation * _grabOffset;
+
+        _cancelArmed = PullStringEvaluator.EvaluatePalmCancel(
+            _grabInitialHandRot, _rightHand.rotation,
+            _rightHand.position, _camera.transform.position,
+            _cancelArmed, _cancelSupinationAngle, _cancelExitSupinationAngle);
+
+        int optionCount = 1 + _pinCategories.Count;
+        float catStep = CurrentCategoryRegionStep();
+        _lastDiscreteLenEval = PullStringEvaluator.EvaluateDiscretePull(
+            evalAnchor, cardOutward, handTargetPos,
+            _deadzone, catStep, optionCount, _invalidPushThreshold);
+
+        bool isInvalid = _lastDiscreteLenEval.State == PullStringState.Invalid;
+        bool lengthSelecting = _lastDiscreteLenEval.State == PullStringState.Selecting &&
+                               _lastDiscreteLenEval.ActiveRegion >= 0 &&
+                               _lastDiscreteLenEval.ActiveRegion < optionCount;
+
+        bool onNone = lengthSelecting && _lastDiscreteLenEval.ActiveRegion == 0;
+        bool onCategory = lengthSelecting && _lastDiscreteLenEval.ActiveRegion > 0;
+        bool deleteArmed = _cancelArmed && onNone;
+        bool cancelArmed = _cancelArmed && !onNone;
+
+        ClearPinPreview();
+        SetPinVisualHidden(false);
+        HideRadialArcs();
+
+        // Position & orient teardrop
+        Vector3 visualTipPos;
+        if (isInvalid)
+        {
+            visualTipPos = visualAnchor - cardOutward * 0.004f;
+            slot.TeardropTransform.SetPositionAndRotation(visualTipPos, Quaternion.LookRotation(cardOutward, cardUp));
+        }
+        else
+        {
+            visualTipPos = handTargetPos;
+            Vector3 pullVec = visualTipPos - visualAnchor;
+            Vector3 orientDir = pullVec.sqrMagnitude > 0.0004f ? pullVec.normalized : cardOutward;
+            slot.TeardropTransform.SetPositionAndRotation(visualTipPos, Quaternion.LookRotation(orientDir, Vector3.up));
+        }
+
+        bool isRed = deleteArmed || cancelArmed;
+        Color dropColor = isRed ? TeardropCancelColor
+            : isInvalid ? TeardropWarningColor
+            : onCategory ? TeardropActiveColor
+            : TeardropDiscreteColor;
+        SetRendererColor(slot.TeardropRenderer, dropColor);
+
+        // Render main pull string
+        Vector3 stringVec = visualTipPos - visualAnchor;
+        float stringLen = stringVec.magnitude;
+        bool showString = stringLen > 0.005f && !isInvalid;
+        _stringRenderer.enabled = showString;
+        if (showString)
+        {
+            _stringRenderer.SetPosition(0, visualAnchor);
+            _stringRenderer.SetPosition(1, visualTipPos);
+            _stringRenderer.widthMultiplier = Mathf.Max(0.003f, 0.008f / (1f + stringLen * 0.55f));
+            Color ropeColor = isRed ? StringRedColor
+                : lengthSelecting ? StringSelectingColor
+                : StringDeadzoneColor;
+            SetRendererColor(_stringRenderer, ropeColor);
+        }
+
+        // Length discrete markers (None + Categories)
+        if (_continuousLabel != null) _continuousLabel.gameObject.SetActive(false);
+        Vector3 pullDir = showString ? stringVec / stringLen : cardOutward;
+        bool showLenMarkers = showString && _lastDiscreteLenEval.ReachedRegionCount > 0;
+        UpdateLengthDiscreteMarkers(
+            AxisBinding.DiscretePinCategory, visualAnchor, pullDir, stringLen, showLenMarkers,
+            _lastDiscreteLenEval.ReachedRegionCount, _lastDiscreteLenEval.ActiveRegion, isRed,
+            useProtractor: true, stepSizeOverride: catStep);
+
+        // Mini display
+        if (_miniDisplayTitle != null)
+        {
+            _miniDisplayTitle.text = deleteArmed ? "PIN · DELETE" : "PIN · CAT";
+            _miniDisplayTitle.color = deleteArmed ? new Color(1f, 0.42f, 0.42f, 1f) : new Color(0.62f, 0.80f, 0.92f, 1f);
+        }
+        if (_miniDisplayValue == null || _miniDisplayRenderer == null) return;
+
+        if (deleteArmed)
+        {
+            _miniDisplayValue.text = "DELETE PIN";
+            _miniDisplayValue.fontSize = 0.165f;
+            _miniDisplayValue.color = new Color(1f, 0.38f, 0.38f, 1f);
+            SetRendererColor(_miniDisplayRenderer, DisplayCancelBg);
+        }
+        else if (cancelArmed)
+        {
+            _miniDisplayValue.text = "CANCELLING";
+            _miniDisplayValue.fontSize = 0.165f;
+            _miniDisplayValue.color = new Color(1f, 0.38f, 0.38f, 1f);
+            SetRendererColor(_miniDisplayRenderer, DisplayCancelBg);
+        }
+        else if (isInvalid)
+        {
+            _miniDisplayValue.text = "INVALID";
+            _miniDisplayValue.fontSize = 0.205f;
+            _miniDisplayValue.color = new Color(1f, 0.72f, 0.25f, 1f);
+            SetRendererColor(_miniDisplayRenderer, DisplayWarningBg);
+        }
+        else if (!lengthSelecting)
+        {
+            _miniDisplayValue.text = "Select category";
+            _miniDisplayValue.fontSize = 0.145f;
+            _miniDisplayValue.color = Color.white;
+            SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
+        }
+        else if (onNone)
+        {
+            _miniDisplayValue.text = "None\nPalm: Delete";
+            _miniDisplayValue.fontSize = 0.135f;
+            _miniDisplayValue.color = new Color(0.84f, 0.90f, 0.96f, 1f);
+            SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
+        }
+        else
+        {
+            string rawCat = _pinCategories[_lastDiscreteLenEval.ActiveRegion - 1];
+            int catCount = _pinCategoryCounts.TryGetValue(rawCat, out int n) ? n : 0;
+            _miniDisplayValue.text = ShortenLabel(FormatCategoryLabel(rawCat), 11) + "\n(" + catCount + " items)";
+            _miniDisplayValue.fontSize = 0.145f;
+            _miniDisplayValue.color = new Color(0.55f, 0.96f, 1f, 1f);
+            SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
+        }
+    }
+
+    private void UpdatePinActivePull()
+    {
+        if (_pinPrefabs.Count == 0 || SharedScenePins.Instance == null ||
+            !SharedScenePins.Instance.TryGetPin(_targetPinId, out var pin))
+        {
+            EndPull(commit: false);
+            return;
+        }
+
+        var slot = _slots[0];
+        var spec = slot.Spec;
+        Vector3 cardRight = _cardRoot.transform.right;
+        Vector3 cardUp = _cardRoot.transform.up;
+        Vector3 cardOutward = -_cardRoot.transform.forward;
+        Vector3 visualAnchor = slot.AnchorTransform.position;
+        Vector3 evalAnchor = _activeAnchorTargetWorld;
+        Vector3 handTargetPos = _rightHand.position + _rightHand.rotation * _grabOffset;
+
+        _cancelArmed = PullStringEvaluator.EvaluatePalmCancel(
+            _grabInitialHandRot, _rightHand.rotation,
+            _rightHand.position, _camera.transform.position,
+            _cancelArmed, _cancelSupinationAngle, _cancelExitSupinationAngle);
+
+        float pinStep = CurrentPinRegionStep();
+        _lastDiscreteLenEval = PullStringEvaluator.EvaluateDiscretePull(
+            evalAnchor, cardOutward, handTargetPos,
+            _deadzone, pinStep, _pinPrefabs.Count, _invalidPushThreshold);
+
+        bool isInvalid = _lastDiscreteLenEval.State == PullStringState.Invalid;
+        bool lengthSelecting = _lastDiscreteLenEval.State == PullStringState.Selecting &&
+                               _lastDiscreteLenEval.ActiveRegion >= 0 &&
+                               _lastDiscreteLenEval.ActiveRegion < _pinPrefabs.Count;
+
+        _pinLiveEntry = lengthSelecting ? _pinPrefabs[_lastDiscreteLenEval.ActiveRegion] : null;
+        _liveYawDelta = 0f;
+        _liveSnapYaw = false;
+        _liveFinish = 0;
+
+        Vector3 delta = handTargetPos - evalAnchor;
+        float localX = Vector3.Dot(delta, cardRight);
+        float localY = Vector3.Dot(delta, cardUp);
+        float localOut = Vector3.Dot(delta, cardOutward);
+
+        _lastXContinuousEval = new ContinuousAngleEvaluation { AngleDegrees = 90f, IsCenterKeep = true, Value = 0f };
+        _lastYDiscreteEval = new AngularSliceEvaluation { AngleDegrees = 90f, IsCenterKeep = true, StepOffset = 0 };
+
+        if (lengthSelecting && !isInvalid)
+        {
+            _lastXContinuousEval = PullStringEvaluator.EvaluateContinuousAxisAngle(
+                localX, localOut, -180f, 180f, _continuousAngleCenterHalfBand);
+            _liveYawDelta = _lastXContinuousEval.Value;
+
+            _lastYDiscreteEval = PullStringEvaluator.EvaluateAxisAngle(
+                localY, localOut,
+                PullStringEvaluator.FinishArcDownCount,
+                PullStringEvaluator.FinishArcUpCount,
+                _angleCenterHalfBand);
+            _liveFinish = PullStringEvaluator.ResolveFinishFromYStep(_lastYDiscreteEval.StepOffset);
+        }
+
+        _pinLiveWorldYaw = _pinBaseYaw + _liveYawDelta;
+
+        // Live 3D furniture preview at the pin placeholder
+        if (_cancelArmed || isInvalid || !lengthSelecting || _pinLiveEntry == null)
+        {
+            _pinPreviewBlocked = false;
+            ClearPinPreview();
+            SetPinVisualHidden(false);
+        }
+        else
+        {
+            UpdatePinPreview(pin, _pinLiveEntry, _pinLiveWorldYaw, _liveFinish ?? 0);
+        }
+
+        // Position & orient teardrop
+        Vector3 visualTipPos;
+        if (isInvalid)
+        {
+            visualTipPos = visualAnchor - cardOutward * 0.004f;
+            slot.TeardropTransform.SetPositionAndRotation(visualTipPos, Quaternion.LookRotation(cardOutward, cardUp));
+        }
+        else
+        {
+            visualTipPos = handTargetPos;
+            Vector3 pullVec = visualTipPos - visualAnchor;
+            Vector3 orientDir = pullVec.sqrMagnitude > 0.0004f ? pullVec.normalized : cardOutward;
+            slot.TeardropTransform.SetPositionAndRotation(visualTipPos, Quaternion.LookRotation(orientDir, Vector3.up));
+        }
+
+        bool isRed = _cancelArmed || _pinPreviewBlocked;
+        Color dropColor = _cancelArmed ? TeardropCancelColor
+            : isInvalid ? TeardropWarningColor
+            : isRed ? TeardropCancelColor
+            : lengthSelecting ? TeardropActiveColor
+            : TeardropDiscreteColor;
+        SetRendererColor(slot.TeardropRenderer, dropColor);
+
+        // Render main pull string
+        Vector3 stringVec = visualTipPos - visualAnchor;
+        float stringLen = stringVec.magnitude;
+        bool showString = stringLen > 0.005f && !isInvalid;
+        _stringRenderer.enabled = showString;
+        if (showString)
+        {
+            _stringRenderer.SetPosition(0, visualAnchor);
+            _stringRenderer.SetPosition(1, visualTipPos);
+            _stringRenderer.widthMultiplier = Mathf.Max(0.003f, 0.008f / (1f + stringLen * 0.55f));
+            Color ropeColor = isRed ? StringRedColor
+                : lengthSelecting ? StringSelectingColor
+                : StringDeadzoneColor;
+            SetRendererColor(_stringRenderer, ropeColor);
+        }
+
+        // Length discrete markers (prefab shortlist)
+        if (_continuousLabel != null) _continuousLabel.gameObject.SetActive(false);
+        Vector3 pullDir = showString ? stringVec / stringLen : cardOutward;
+        bool showLenMarkers = showString && _lastDiscreteLenEval.ReachedRegionCount > 0;
+        UpdateLengthDiscreteMarkers(
+            spec.LengthAxis, visualAnchor, pullDir, stringLen, showLenMarkers,
+            _lastDiscreteLenEval.ReachedRegionCount, _lastDiscreteLenEval.ActiveRegion, isRed,
+            useProtractor: true, stepSizeOverride: pinStep);
+
+        // Radial protractor arcs: X = Continuous Yaw Rotation, Y = Discrete Finish Material
+        UpdateRadialArcs(spec, visualAnchor, cardRight, cardUp, cardOutward, _fixedArcRadius,
+            showString && lengthSelecting && !isInvalid, useProtractor: true);
+
+        // Mini display
+        if (_miniDisplayTitle != null)
+        {
+            _miniDisplayTitle.text = lengthSelecting && _pinPrefabs.Count > 7
+                ? "PIN · " + (_lastDiscreteLenEval.ActiveRegion + 1) + "/" + _pinPrefabs.Count
+                : "PIN · DDC";
+            _miniDisplayTitle.color = new Color(0.62f, 0.80f, 0.92f, 1f);
+        }
+        if (_miniDisplayValue == null || _miniDisplayRenderer == null) return;
+
+        if (_cancelArmed)
+        {
+            _miniDisplayValue.text = "CANCELLING";
+            _miniDisplayValue.fontSize = 0.165f;
+            _miniDisplayValue.color = new Color(1f, 0.38f, 0.38f, 1f);
+            SetRendererColor(_miniDisplayRenderer, DisplayCancelBg);
+        }
+        else if (isInvalid)
+        {
+            _miniDisplayValue.text = "INVALID";
+            _miniDisplayValue.fontSize = 0.205f;
+            _miniDisplayValue.color = new Color(1f, 0.72f, 0.25f, 1f);
+            SetRendererColor(_miniDisplayRenderer, DisplayWarningBg);
+        }
+        else if (!lengthSelecting || _pinLiveEntry == null)
+        {
+            _miniDisplayValue.text = "Select item";
+            _miniDisplayValue.fontSize = 0.175f;
+            _miniDisplayValue.color = Color.white;
+            SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
+        }
+        else
+        {
+            int finishIdx = Mathf.Clamp(_liveFinish ?? 0, 0, NetworkFurnitureCustomizer.FinishNames.Length - 1);
+            string line1 = _pinPreviewBlocked ? "BLOCKED" : ShortenLabel(_pinLiveEntry.DisplayName, 11);
+            string line2 = "Rot " + FormatRotationStep(_liveYawDelta);
+            string line3 = NetworkFurnitureCustomizer.FinishNames[finishIdx];
+            _miniDisplayValue.text = line1 + "\n" + line2 + "\n" + line3;
+            _miniDisplayValue.fontSize = 0.132f;
+            _miniDisplayValue.color = _pinPreviewBlocked ? new Color(1f, 0.42f, 0.42f, 1f) : new Color(0.55f, 0.96f, 1f, 1f);
+            SetRendererColor(_miniDisplayRenderer, _pinPreviewBlocked ? DisplayCancelBg : DisplayNormalBg);
+        }
+    }
+
+    private void UpdatePinIdleVisuals()
+    {
+        var slot = _slots[0];
+        bool hasPrefabs = _pinPrefabs.Count > 0;
+        bool locked = _pinCommitWaiting || (!hasPrefabs && _pinCategories.Count == 0);
+
+        SetRendererColor(slot.TeardropRenderer, locked ? TeardropDimColor : TeardropDiscreteColor);
+        if (_stringRenderer != null) _stringRenderer.enabled = false;
+        if (_continuousLabel != null) _continuousLabel.gameObject.SetActive(false);
+
+        if (_miniDisplayTitle != null)
+        {
+            _miniDisplayTitle.text = hasPrefabs ? "PIN · " + _pinPrefabs.Count : "PIN · CAT";
+            _miniDisplayTitle.color = hasPrefabs ? new Color(0.99f, 0.75f, 0.29f, 1f) : new Color(0.62f, 0.80f, 0.92f, 1f);
+        }
+
+        if (_miniDisplayValue == null || _miniDisplayRenderer == null) return;
+
+        bool hasNotice = !string.IsNullOrEmpty(_pinStatusNotice) && Time.unscaledTimeAsDouble < _pinStatusNoticeUntil;
+        if (!hasNotice) _pinStatusNotice = string.Empty;
+
+        if (_pinCommitWaiting)
+        {
+            SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
+            _miniDisplayValue.text = hasPrefabs ? "Spawning..." : "Loading...";
+            _miniDisplayValue.fontSize = 0.165f;
+            _miniDisplayValue.color = new Color(0.99f, 0.75f, 0.29f, 1f);
+            return;
+        }
+
+        if (hasNotice)
+        {
+            SetRendererColor(_miniDisplayRenderer, DisplayWarningBg);
+            _miniDisplayValue.text = ShortenLabel(_pinStatusNotice, 22);
+            _miniDisplayValue.fontSize = 0.135f;
+            _miniDisplayValue.color = new Color(1f, 0.78f, 0.35f, 1f);
+            return;
+        }
+
+        string noteExcerpt = string.IsNullOrEmpty(_pinNoteText)
+            ? string.Empty
+            : "<i>" + ShortenLabel(_pinNoteText, 16) + "</i>\n";
+
+        if (!hasPrefabs)
+        {
+            SetRendererColor(_miniDisplayRenderer, locked ? DisplayLockedBg : DisplayNormalBg);
+            string baseLine = locked ? "No prefabs" : "Select category";
+            _miniDisplayValue.text = noteExcerpt + baseLine;
+            _miniDisplayValue.fontSize = string.IsNullOrEmpty(noteExcerpt) ? 0.145f : 0.125f;
+            _miniDisplayValue.color = locked ? new Color(0.66f, 0.72f, 0.78f, 1f) : Color.white;
+        }
+        else
+        {
+            SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
+            _miniDisplayValue.text = noteExcerpt + "Select item";
+            _miniDisplayValue.fontSize = string.IsNullOrEmpty(noteExcerpt) ? 0.175f : 0.132f;
+            _miniDisplayValue.color = Color.white;
+        }
+    }
+
+    private void UpdatePinPreview(SharedScenePins.PinRecord pin, FurnitureCatalog.Entry entry, float worldYawDegrees, int finishIndex)
+    {
+        if (entry == null || entry.PreviewPrefab == null)
+        {
+            ClearPinPreview();
+            SetPinVisualHidden(false);
+            _pinPreviewBlocked = true;
+            return;
+        }
+
+        if (_pinPreviewInstance == null || _pinPreviewModelId != entry.Id)
+        {
+            ClearPinPreview();
+            _pinPreviewInstance = Instantiate(entry.PreviewPrefab);
+            _pinPreviewInstance.name = "LocalPinFurniturePreview";
+            _pinPreviewInstance.transform.localScale = entry.Scale;
+            foreach (var col in _pinPreviewInstance.GetComponentsInChildren<Collider>(true))
+            {
+                col.enabled = false;
+            }
+
+            _pinPreviewRenderers.Clear();
+            foreach (var r in _pinPreviewInstance.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                _pinPreviewRenderers.Add((r, r.sharedMaterials));
+            }
+            _pinPreviewModelId = entry.Id;
+            _pinPreviewFinishApplied = -1;
+        }
+
+        if (_pinPreviewFinishApplied != finishIndex)
+        {
+            Material finishMat = null;
+            if (finishIndex > 0 && entry.SpawnPrefab != null)
+            {
+                var customizer = entry.SpawnPrefab.GetComponent<NetworkFurnitureCustomizer>();
+                if (customizer != null) finishMat = customizer.GetFinishMaterial(finishIndex);
+            }
+
+            for (int i = 0; i < _pinPreviewRenderers.Count; i++)
+            {
+                var (renderer, originals) = _pinPreviewRenderers[i];
+                if (renderer == null || originals == null) continue;
+                if (finishMat != null)
+                {
+                    var mats = new Material[originals.Length];
+                    for (int m = 0; m < mats.Length; m++) mats[m] = finishMat;
+                    renderer.sharedMaterials = mats;
+                }
+                else
+                {
+                    renderer.sharedMaterials = originals;
+                }
+            }
+            _pinPreviewFinishApplied = finishIndex;
+        }
+
+        SharedScenePins.ComputeFurniturePose(entry, pin.Position, pin.Normal, worldYawDegrees, out Vector3 previewPos, out Quaternion previewRot);
+        _pinPreviewInstance.transform.SetPositionAndRotation(previewPos, previewRot);
+
+        Transform ignorePin = SharedScenePins.Instance != null && SharedScenePins.Instance.TryGetPinView(pin.PinId, out var pinView)
+            ? pinView.transform
+            : null;
+        _pinPreviewBlocked = !SharedScenePins.IsFurniturePoseClear(entry, previewPos, previewRot, _pinOverlaps, ignorePin);
+
+        for (int i = 0; i < _pinPreviewRenderers.Count; i++)
+        {
+            var renderer = _pinPreviewRenderers[i].Renderer;
+            if (renderer == null) continue;
+            if (_pinPreviewBlocked)
+            {
+                _propBlock.Clear();
+                _propBlock.SetColor("_BaseColor", new Color(0.95f, 0.22f, 0.22f, 1f));
+                _propBlock.SetColor("_Color", new Color(0.95f, 0.22f, 0.22f, 1f));
+                renderer.SetPropertyBlock(_propBlock);
+            }
+            else
+            {
+                renderer.SetPropertyBlock(null);
+            }
+        }
+
+        SetPinVisualHidden(true);
+    }
+
+    private void ClearPinPreview()
+    {
+        if (_pinPreviewInstance != null)
+        {
+            _pinPreviewInstance.SetActive(false);
+            Destroy(_pinPreviewInstance);
+            _pinPreviewInstance = null;
+        }
+        _pinPreviewRenderers.Clear();
+        _pinPreviewModelId = null;
+        _pinPreviewFinishApplied = -1;
+    }
+
+    private void SetPinVisualHidden(bool hidden)
+    {
+        if (!_pinMode || SharedScenePins.Instance == null) return;
+        if (SharedScenePins.Instance.TryGetPinView(_targetPinId, out var pinView))
+        {
+            pinView.SetVisualHiddenForPreview(hidden);
+        }
+    }
+
     private void UpdateCCCIdleVisuals()
     {
         Color savedColor = PullStringEvaluator.HslToRgb(_savedHue, _savedSat, _savedLum);
@@ -2165,6 +2968,84 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 cccSlot.SuspendedDistance = finalDist;
                 cccSlot.SuspendedLocalDir = Quaternion.Inverse(_cardRoot.transform.rotation) * finalDir;
                 UpdateCCCIdleVisuals();
+            }
+            return;
+        }
+
+        if (_pinMode)
+        {
+            if (_pinPrefabs.Count == 0)
+            {
+                bool lengthSelecting = _lastDiscreteLenEval.State == PullStringState.Selecting;
+                bool onNone = lengthSelecting && _lastDiscreteLenEval.ActiveRegion == 0;
+                int catIndex = _lastDiscreteLenEval.ActiveRegion - 1;
+                bool onCategory = lengthSelecting && catIndex >= 0 && catIndex < _pinCategories.Count;
+
+                bool shouldDelete = commit && _cancelArmed && onNone &&
+                                    SharedScenePins.Instance != null && SharedScenePins.Instance.IsSpawned;
+                bool shouldSelectCategory = commit && !_cancelArmed && onCategory &&
+                                            SharedScenePins.Instance != null && SharedScenePins.Instance.IsSpawned;
+
+                _cancelArmed = false;
+                HideLengthDiscreteMarkers();
+                HideRadialArcs();
+
+                if (shouldDelete)
+                {
+                    SharedScenePins.Instance.RequestVRDeletePin(_targetPinId);
+                    SoundEffectsManager.PlayUIClick();
+                    CloseCard();
+                    return;
+                }
+
+                if (shouldSelectCategory)
+                {
+                    _pinCommitWaiting = true;
+                    _pinCommitDeadline = Time.unscaledTimeAsDouble + 4.0;
+                    SharedScenePins.Instance.RequestVRSelectCategory(_targetPinId, _pinRevision, _pinCategories[catIndex]);
+                }
+
+                if (IsCardOpen && _slots.Count > 0)
+                {
+                    ResetSlotTeardropToPad(_slots[0]);
+                    UpdatePinIdleVisuals();
+                }
+                return;
+            }
+
+            bool validPinRelease = commit && !_cancelArmed &&
+                                   _lastDiscreteLenEval.State == PullStringState.Selecting &&
+                                   !_pinPreviewBlocked &&
+                                   _pinLiveEntry != null &&
+                                   SharedScenePins.Instance != null &&
+                                   SharedScenePins.Instance.IsSpawned;
+
+            int commitFinish = Mathf.Clamp(_liveFinish ?? 0, 0, NetworkFurnitureCustomizer.FinishNames.Length - 1);
+            var commitEntry = _pinLiveEntry;
+            float commitYaw = _pinLiveWorldYaw;
+
+            _cancelArmed = false;
+            _pinPreviewBlocked = false;
+            HideLengthDiscreteMarkers();
+            HideRadialArcs();
+
+            if (validPinRelease)
+            {
+                _pinCommitWaiting = true;
+                _pinCommitDeadline = Time.unscaledTimeAsDouble + 5.0;
+                SharedScenePins.Instance.RequestCommitPinSelection(
+                    _targetPinId, _pinRevision, commitEntry.Id, commitYaw, commitFinish);
+            }
+            else
+            {
+                ClearPinPreview();
+                SetPinVisualHidden(false);
+            }
+
+            if (IsCardOpen && _slots.Count > 0)
+            {
+                ResetSlotTeardropToPad(_slots[0]);
+                UpdatePinIdleVisuals();
             }
             return;
         }

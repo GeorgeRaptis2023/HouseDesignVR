@@ -608,4 +608,43 @@ public static class PullStringEvaluator
         float rad = Mathf.Clamp(angleDegrees, 0f, 180f) * Mathf.Deg2Rad;
         return (-Mathf.Cos(rad) * axisDir + Mathf.Sin(rad) * outwardDir).normalized;
     }
+
+    /// <summary>
+    /// Default maximum pull span (in meters past deadzone) for a discrete D-string so even
+    /// large category lists remain comfortably reachable in one arm pull.
+    /// </summary>
+    public const float DefaultMaxDiscretePullSpan = 0.60f;
+
+    /// <summary>
+    /// Computes the per-option discrete step size for a D-string: preserves defaultStep for small
+    /// lists and scales smoothly down when optionCount * defaultStep exceeds maxPullSpan.
+    /// </summary>
+    public static float ComputeDiscreteStepSize(int optionCount, float defaultStep, float maxPullSpan = DefaultMaxDiscretePullSpan)
+    {
+        if (optionCount <= 0) return Mathf.Max(0.004f, defaultStep);
+        float span = Mathf.Max(0.05f, maxPullSpan);
+        return Mathf.Max(0.004f, Mathf.Min(defaultStep, span / optionCount));
+    }
+
+    /// <summary>
+    /// Slice counts for the Pin DDC vertical Finish Y-arc:
+    /// Step 0 (center keep) -> Original (0), Step -1 (down) -> Matte (1),
+    /// Step +1 (up 1) -> Gloss (2), Step +2 (up 2) -> Metal (3).
+    /// </summary>
+    public const int FinishArcDownCount = 1;
+    public const int FinishArcUpCount = 2;
+
+    /// <summary>
+    /// Maps a signed discrete step offset on the vertical Finish Y-arc to a NetworkFurnitureCustomizer Finish index.
+    /// </summary>
+    public static int ResolveFinishFromYStep(int stepOffset)
+    {
+        switch (stepOffset)
+        {
+            case -1: return 1; // Matte
+            case 1: return 2;  // Gloss
+            case 2: return 3;  // Metal
+            default: return 0; // Original (center keep)
+        }
+    }
 }

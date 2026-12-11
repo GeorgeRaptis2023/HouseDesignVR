@@ -78,6 +78,12 @@ public class NetworkLightSource : Unity.Netcode.NetworkBehaviour
 
     private void OnTogglePerformed(UnityEngine.InputSystem.InputAction.CallbackContext context)
     {
+        var system = UnityEngine.EventSystems.EventSystem.current;
+        if (system != null && system.currentSelectedGameObject != null &&
+            system.currentSelectedGameObject.GetComponent<TMPro.TMP_InputField>() != null)
+        {
+            return;
+        }
         if (IsHost && NetworkManager.LocalClient != null &&
             NetworkManager.LocalClient.PlayerObject != null)
         {

@@ -421,4 +421,225 @@ public class FurniturePullStringTests
             UnityEngine.Object.DestroyImmediate(pad);
         }
     }
+
+    [Test]
+    public void PinDDCFinishYAxisMapsAllFourFinishes()
+    {
+        var evaluator = FindType("PullStringEvaluator");
+        var evalAngle = evaluator.GetMethod("EvaluateAxisAngle", BindingFlags.Public | BindingFlags.Static);
+        var resolveFinish = evaluator.GetMethod("ResolveFinishFromYStep", BindingFlags.Public | BindingFlags.Static);
+        var dirMethod = evaluator.GetMethod("DirectionFromAxisAngle", BindingFlags.Public | BindingFlags.Static);
+        Assert.IsNotNull(evalAngle);
+        Assert.IsNotNull(resolveFinish);
+
+        int downCount = (int)evaluator.GetField("FinishArcDownCount", BindingFlags.Public | BindingFlags.Static).GetRawConstantValue();
+        int upCount = (int)evaluator.GetField("FinishArcUpCount", BindingFlags.Public | BindingFlags.Static).GetRawConstantValue();
+        var stepField = FindType("AngularSliceEvaluation").GetField("StepOffset");
+
+        int EvalFinishAtAngle(float angleDeg)
+        {
+            Vector3 d = (Vector3)dirMethod.Invoke(null, new object[] { angleDeg, Vector3.up, Vector3.back });
+            object res = evalAngle.Invoke(null, new object[] { Vector3.Dot(d, Vector3.up), Vector3.Dot(d, Vector3.back), downCount, upCount, 24f });
+            return (int)resolveFinish.Invoke(null, new object[] { (int)stepField.GetValue(res) });
+        }
+
+        // Straight out (90°) -> Original (0)
+        Assert.AreEqual(0, EvalFinishAtAngle(90f));
+        // Downward (< 66°) -> Matte (1)
+        Assert.AreEqual(1, EvalFinishAtAngle(30f));
+        // Upper slice 1 (114°..147°) -> Gloss (2)
+        Assert.AreEqual(2, EvalFinishAtAngle(130f));
+        // Upper slice 2 (147°..180°) -> Metal (3)
+        Assert.AreEqual(3, EvalFinishAtAngle(170f));
+    }
+
+    [Test]
+    public void PinRecordSanitizeNoteAndPrefabChecks()
+    {
+        var pinsType = FindType("SharedScenePins");
+        var sanitize = pinsType.GetMethod("TrySanitizePinNote", BindingFlags.Public | BindingFlags.Static);
+        Assert.IsNotNull(sanitize);
+
+        // Empty note is allowed
+        object[] emptyArgs = { "   ", null, null };
+        Assert.IsTrue((bool)sanitize.Invoke(null, emptyArgs));
+        Assert.AreEqual(string.Empty, (string)emptyArgs[1]);
+
+        // Control chars are replaced and trimmed
+        object[] cleanArgs = { "  Pick\ta\nchair  ", null, null };
+        Assert.IsTrue((bool)sanitize.Invoke(null, cleanArgs));
+        Assert.AreEqual("Pick a chair", (string)cleanArgs[1]);
+
+        // Over 120 chars rejected
+        object[] longArgs = { new string('x', 121), null, null };
+        Assert.IsFalse((bool)sanitize.Invoke(null, longArgs));
+
+        // PinRecord prefab helpers and equality
+        var recordType = pinsType.GetNestedType("PinRecord", BindingFlags.Public);
+        Assert.IsNotNull(recordType);
+        object recA = Activator.CreateInstance(recordType);
+        object recB = Activator.CreateInstance(recordType);
+        Assert.IsFalse((bool)recordType.GetProperty("HasPrefabs").GetValue(recA));
+        Assert.IsTrue((bool)recordType.GetMethod("Equals", new[] { recordType }).Invoke(recA, new[] { recB }));
+
+        // Ring beacon mesh geometry validity
+        var pinTargetType = FindType("ScenePinTarget");
+        var ringMesh = (Mesh)pinTargetType.GetMethod("CreateRingMesh", BindingFlags.Public | BindingFlags.Static)
+            .Invoke(null, new object[] { 0.24f, 0.32f, 0.008f, 36 });
+        try
+        {
+            Assert.Greater(ringMesh.vertexCount, 100);
+            Assert.Greater(ringMesh.triangles.Length, 200);
+            Assert.AreEqual(0.64f, ringMesh.bounds.size.x, 0.02f);
+            Assert.AreEqual(0.64f, ringMesh.bounds.size.z, 0.02f);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(ringMesh);
+        }
+    }
+
+    [Test]
+    public void PinFurniturePoseGroundsUprightAndIgnoresPinCollider()
+    {
+        var pinsType = FindType("SharedScenePins");
+        var entryType = FindType("FurnitureCatalog+Entry");
+        var pinTargetType = FindType("ScenePinTarget");
+        Assert.IsNotNull(entryType);
+
+        // Create a catalog entry representing a 1x1x1m box centered at y=0.5m
+        var entry = Activator.CreateInstance(entryType, new object[]
+        {
+            "chair_01", "Chair 01", "Chairs", null, null, null,
+            new Bounds(new Vector3(0f, 0.5f, 0f), new Vector3(0.8f, 1.0f, 0.8f)),
+            Vector3.one
+        });
+
+        var computePose = pinsType.GetMethod("ComputeFurniturePose", BindingFlags.Public | BindingFlags.Static);
+        var isClear = pinsType.GetMethod("IsFurniturePoseClear", BindingFlags.Public | BindingFlags.Static);
+        Assert.IsNotNull(computePose);
+        Assert.IsNotNull(isClear);
+
+        Vector3 pinPos = new Vector3(120f, 0f, 120f);
+        object[] poseArgs = { entry, pinPos, Vector3.up, 45f, Vector3.zero, Quaternion.identity };
+        computePose.Invoke(null, poseArgs);
+        Vector3 outPos = (Vector3)poseArgs[4];
+        Quaternion outRot = (Quaternion)poseArgs[5];
+
+        Assert.AreEqual(120f, outPos.x, 0.001f);
+        Assert.AreEqual(0.03f, outPos.y, 0.001f);
+        Assert.AreEqual(120f, outPos.z, 0.001f);
+        Assert.AreEqual(45f, outRot.eulerAngles.y, 0.1f);
+
+        // Place a ScenePinTarget collider right at pinPos -> IsFurniturePoseClear must ignore it
+        var pinGo = new GameObject("TestPinBeacon");
+        GameObject blocker = null;
+        try
+        {
+            pinGo.transform.position = pinPos;
+            pinGo.AddComponent(pinTargetType);
+            var cap = pinGo.AddComponent<CapsuleCollider>();
+            cap.radius = 0.22f;
+            cap.height = 0.48f;
+            cap.center = new Vector3(0f, 0.22f, 0f);
+            Physics.SyncTransforms();
+
+            var overlaps = new Collider[32];
+            bool clearWithPinOnly = (bool)isClear.Invoke(null, new object[] { entry, outPos, outRot, overlaps, null });
+            Assert.IsTrue(clearWithPinOnly);
+
+            // Add a real solid obstacle right inside the footprint -> must be blocked
+            blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            blocker.transform.position = pinPos + new Vector3(0f, 0.5f, 0f);
+            Physics.SyncTransforms();
+
+            bool clearWithBlocker = (bool)isClear.Invoke(null, new object[] { entry, outPos, outRot, overlaps, null });
+            Assert.IsFalse(clearWithBlocker);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(pinGo);
+            if (blocker != null) UnityEngine.Object.DestroyImmediate(blocker);
+        }
+    }
+
+    [Test]
+    public void DiscreteStepSizeScalesDownWithinMaxPullSpan()
+    {
+        var evaluator = FindType("PullStringEvaluator");
+        var computeStep = evaluator.GetMethod("ComputeDiscreteStepSize", BindingFlags.Public | BindingFlags.Static);
+        var evalPull = evaluator.GetMethod("EvaluateDiscretePull", BindingFlags.Public | BindingFlags.Static);
+        Assert.IsNotNull(computeStep);
+
+        var evalType = FindType("PullEvaluation");
+        var activeField = evalType.GetField("ActiveRegion");
+
+        // Small option counts keep default 0.085m step
+        float step4 = (float)computeStep.Invoke(null, new object[] { 4, 0.085f, 0.60f });
+        Assert.AreEqual(0.085f, step4, 0.0001f);
+
+        // 10 items (None + 9 categories) scales down to 0.06m so total span == 0.60m
+        float step10 = (float)computeStep.Invoke(null, new object[] { 10, 0.085f, 0.60f });
+        Assert.AreEqual(0.06f, step10, 0.0001f);
+
+        // 52 items (Kitchen) scales down so all 52 options fit inside 0.60m past deadzone
+        float step52 = (float)computeStep.Invoke(null, new object[] { 52, 0.085f, 0.60f });
+        Assert.LessOrEqual(step52 * 52, 0.601f);
+        Assert.Greater(step52, 0.005f);
+
+        // Pulling to deadzone + 0.60m reaches the final region (51) cleanly
+        object lastEval = evalPull.Invoke(null, new object[]
+        {
+            Vector3.zero, Vector3.back, Vector3.back * (0.08f + 0.60f), 0.08f, step52, 52, 0.025f
+        });
+        Assert.AreEqual(51, (int)activeField.GetValue(lastEval));
+    }
+
+    [Test]
+    public void PinRecordCategoryResolutionSupportsAllCategoryItems()
+    {
+        var pinsType = FindType("SharedScenePins");
+        var recordType = pinsType.GetNestedType("PinRecord", BindingFlags.Public);
+        var catalogType = FindType("FurnitureCatalog");
+        var entryType = FindType("FurnitureCatalog+Entry");
+
+        var catalog = ScriptableObject.CreateInstance(catalogType);
+        try
+        {
+            var entryListType = typeof(System.Collections.Generic.List<>).MakeGenericType(entryType);
+            var entries = (System.Collections.IList)Activator.CreateInstance(entryListType);
+            entries.Add(Activator.CreateInstance(entryType, new object[] { "c1", "Chair 1", "Chairs", null, null, null, new Bounds(Vector3.zero, Vector3.one), Vector3.one }));
+            entries.Add(Activator.CreateInstance(entryType, new object[] { "c2", "Chair 2", "Chairs", null, null, null, new Bounds(Vector3.zero, Vector3.one), Vector3.one }));
+            entries.Add(Activator.CreateInstance(entryType, new object[] { "t1", "Table 1", "Tables", null, null, null, new Bounds(Vector3.zero, Vector3.one), Vector3.one }));
+            catalogType.GetMethod("Configure").Invoke(catalog, new object[] { entries, "v1" });
+
+            // CollectCatalogCategories yields sorted unique categories
+            var cats = new System.Collections.Generic.List<string>();
+            pinsType.GetMethod("CollectCatalogCategories", BindingFlags.Public | BindingFlags.Static)
+                .Invoke(null, new object[] { catalog, cats });
+            Assert.AreEqual(2, cats.Count);
+            Assert.AreEqual("Chairs", cats[0]);
+            Assert.AreEqual("Tables", cats[1]);
+
+            // Empty pin -> HasPrefabs = false, count = 0
+            object rec = Activator.CreateInstance(recordType);
+            var getCount = pinsType.GetMethod("GetPinPrefabCount", BindingFlags.Public | BindingFlags.Static);
+            var allows = pinsType.GetMethod("PinAllowsPrefab", BindingFlags.Public | BindingFlags.Static);
+            Assert.IsFalse((bool)recordType.GetProperty("HasPrefabs").GetValue(rec));
+            Assert.AreEqual(0, (int)getCount.Invoke(null, new object[] { rec, catalog }));
+
+            // Assigning SelectedCategory = "Chairs" resolves all Chairs dynamically
+            var fs64Type = FindType("Unity.Collections.FixedString64Bytes");
+            recordType.GetField("SelectedCategory").SetValue(rec, Activator.CreateInstance(fs64Type, new object[] { "Chairs" }));
+            Assert.IsTrue((bool)recordType.GetProperty("HasPrefabs").GetValue(rec));
+            Assert.AreEqual(2, (int)getCount.Invoke(null, new object[] { rec, catalog }));
+            Assert.IsTrue((bool)allows.Invoke(null, new object[] { rec, "c1", catalog }));
+            Assert.IsTrue((bool)allows.Invoke(null, new object[] { rec, "c2", catalog }));
+            Assert.IsFalse((bool)allows.Invoke(null, new object[] { rec, "t1", catalog }));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
 }

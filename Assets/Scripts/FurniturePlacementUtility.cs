@@ -16,7 +16,7 @@ public static class FurniturePlacementUtility
         position.y=hit.point.y-(center.y-half.y)+0.03f;
         int count=Physics.OverlapBoxNonAlloc(position+rotation*center,Vector3.Max(half-Vector3.one*0.01f,Vector3.one*0.001f),overlaps,rotation,~0,QueryTriggerInteraction.Ignore);
         if(count>=overlaps.Length){error="Placement space is too crowded.";return false;}
-        for(int i=0;i<count;i++)if(overlaps[i]!=null && !Physics.GetIgnoreLayerCollision(item.SpawnPrefab.layer,overlaps[i].gameObject.layer))
+        for(int i=0;i<count;i++)if(overlaps[i]!=null && overlaps[i].GetComponentInParent<ScenePinTarget>()==null && !Physics.GetIgnoreLayerCollision(item.SpawnPrefab.layer,overlaps[i].gameObject.layer))
         {error="Furniture overlaps a wall, player, or object.";return false;}
         error="";return true;
     }

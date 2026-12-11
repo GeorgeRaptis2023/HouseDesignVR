@@ -211,6 +211,7 @@ public class PCSceneNoteTool : NetworkBehaviour
 
     private void LateUpdate()
     {
+        BillboardViews();
         if (!IsLocalPC || _editor == null) return;
 
         if (_grabSuppressed && Mode == ToolMode.Idle && !_mouseDown) RestoreGrab();
@@ -228,6 +229,7 @@ public class PCSceneNoteTool : NetworkBehaviour
             bool canStart = Mode == ToolMode.Idle &&
                             !FurnitureHandleInteractor.PCEditingActive &&
                             !PCFurnitureMenu.IsOpen &&
+                            !PCPinPopover.IsOpen &&
                             !ScenePinTool.PCPlacementActive &&
                             !PCVRRelocator.PCPlacementActive &&
                             !AnotherTextFieldFocused();

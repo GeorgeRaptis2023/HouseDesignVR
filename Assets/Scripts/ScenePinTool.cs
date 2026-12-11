@@ -115,6 +115,7 @@ public class ScenePinTool : NetworkBehaviour
     {
         if (FurnitureHandleInteractor.PCEditingActive ||
             PCFurnitureMenu.IsOpen ||
+            PCPinPopover.IsOpen ||
             PCVRRelocator.PCPlacementActive)
         {
             return true;
@@ -162,7 +163,7 @@ public class ScenePinTool : NetworkBehaviour
                 _pcGrabber.enabled = false;
             }
 
-            NetworkUI.ShowModeHint($"<color={UITheme.HexGold}><b>PIN</b></color>  •  Click a surface to place a pin  (<color={UITheme.HexGold}><b>P / Esc</b></color> cancel)");
+            NetworkUI.ShowModeHint($"<color={UITheme.HexGold}><b>PIN</b></color>  •  Click surface to place a placeholder pin  (<color={UITheme.HexGold}><b>P / Esc</b></color> cancel)");
         }
         else if (_wallPainter != null && !_paintSuppressed)
         {
@@ -247,7 +248,7 @@ public class ScenePinTool : NetworkBehaviour
                 ray = new Ray(origin.position, origin.forward);
             }
 
-            valid = Physics.Raycast(ray, out surface, IsPC ? state.PCReach : state.VRReach, IsPC ? _pcMask : ~0, QueryTriggerInteraction.Ignore);
+            valid = SharedScenePins.RaycastIgnoringPins(ray, IsPC ? state.PCReach : state.VRReach, IsPC ? _pcMask : ~0, out surface);
         }
 
         if (_preview != null)

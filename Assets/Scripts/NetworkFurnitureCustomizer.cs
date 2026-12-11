@@ -26,8 +26,19 @@ public class NetworkFurnitureCustomizer : Unity.Netcode.NetworkBehaviour
     [SerializeField] private UnityEngine.Material[] _finishes;
     [SerializeField] private float _paintReach = 8f;
     [SerializeField] private float _vrCustomizeReach = 18f;
+    private int _initialFinish;
 
     public void SetInitialModelId(string id) { _initialModelId = id; }
+    public void SetInitialPinCustomization(string modelId, int finishIndex)
+    {
+        _initialModelId = modelId;
+        _initialFinish = Mathf.Clamp(finishIndex, 0, FinishNames.Length - 1);
+    }
+    public UnityEngine.Material GetFinishMaterial(int finishIndex)
+    {
+        if (finishIndex <= 0 || _finishes == null || finishIndex > _finishes.Length) return null;
+        return _finishes[finishIndex - 1];
+    }
     public UnityEngine.Material RopeMaterial => _ropeMaterial;
     public int FinishCount => FinishNames.Length;
     public int TintCount => TintNames.Length;
@@ -198,7 +209,7 @@ public class NetworkFurnitureCustomizer : Unity.Netcode.NetworkBehaviour
                     Model = new Unity.Collections.FixedString64Bytes(entry.Id),
                     Revision = 1,
                     Size = 1,
-                    Finish = 0,
+                    Finish = Mathf.Clamp(_initialFinish, 0, FinishNames.Length - 1),
                     Tint = 0
                 };
             }
