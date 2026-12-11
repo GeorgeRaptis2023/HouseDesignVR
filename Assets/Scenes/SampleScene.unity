@@ -2265,6 +2265,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a0ce3329e046ab0438d496c8261b1460, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NetworkUI
+  _titleFont: {fileID: 0}
+  _uiFont: {fileID: 0}
+  _useThemeBackground: 1
+  _customBackgroundColor: {r: 0.92, g: 0.89, b: 0.72, a: 1}
+  _titleLogoOverride: {fileID: 1404028623067837608, guid: 3c494f7af4de64543a263eaacee3c0f4, type: 3}
+  _titleLogoSize: {x: 850, y: 200}
+  _titleLogoMargin: {x: 64, y: -48}
+  _previewRadius: 12.8
+  _previewHeight: 12.09
+  _previewOrbitSpeed: 6
+  _previewHorizontalOffset: 5.19
+  _menuButtonSize: {x: 250, y: 52}
+  _menuButtonSpacing: 14
+  _menuButtonsLeftMargin: 68
+  _menuButtonsYOffset: -45
 --- !u!114 &2091898069
 MonoBehaviour:
   m_ObjectHideFlags: 0
