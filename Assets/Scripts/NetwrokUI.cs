@@ -1,5 +1,12 @@
+using System;
+using System.Threading.Tasks;
 using TMPro;
 using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using Unity.Services.Authentication;
+using Unity.Services.Core;
+using Unity.Services.Relay;
+using Unity.Services.Relay.Models;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -15,6 +22,7 @@ public class NetworkUI : MonoBehaviour
     private static readonly Color BackdropColor = new Color(0.04f, 0.06f, 0.09f, 0.42f);
     private static readonly Color CardColor = new Color(0.07f, 0.09f, 0.14f, 0.92f);
     private static readonly Color HudBgColor = new Color(0.07f, 0.09f, 0.14f, 0.80f);
+    private static readonly Color InputBgColor = new Color(0.11f, 0.15f, 0.22f, 1f);
     private static readonly Color AccentColor = new Color(0.85f, 0.61f, 0.32f, 1f);
     private static readonly Color AccentHover = new Color(0.92f, 0.70f, 0.43f, 1f);
     private static readonly Color AccentPressed = new Color(0.72f, 0.49f, 0.23f, 1f);
@@ -34,6 +42,11 @@ public class NetworkUI : MonoBehaviour
     private GameObject _hotkeyCollapsed;
     private Image _statusDot;
     private TextMeshProUGUI _statusLabel;
+    private TextMeshProUGUI _hudJoinCodeLabel;
+    private TextMeshProUGUI _footerLabel;
+    private TMP_InputField _joinCodeInputField;
+    private Button _hostButton;
+    private Button _clientButton;
 
     private Texture2D _roundedTexture;
     private Sprite _roundedSprite;
@@ -46,13 +59,50 @@ public class NetworkUI : MonoBehaviour
     private string _lastStatusText;
     private bool _lastVrConnected;
 
+    private bool _servicesReady;
+    private bool _isConnecting;
+    private string _activeJoinCode = "";
+
     private void Awake()
     {
         _roundedSprite = CreateRoundedSprite(64, 14, out _roundedTexture);
         BuildUI();
+        SetConnectButtonsInteractable(false);
 
         _toggleHudAction = new InputAction("Toggle HUD", InputActionType.Button, "<Keyboard>/h");
         _toggleHudAction.performed += OnToggleHud;
+    }
+
+    private async void Start()
+    {
+        await InitializeUnityServicesAsync();
+    }
+
+    private async Task InitializeUnityServicesAsync()
+    {
+        try
+        {
+            SetFooterMessage("Connecting to Unity Relay services...");
+
+            if (UnityServices.State != ServicesInitializationState.Initialized)
+            {
+                await UnityServices.InitializeAsync();
+            }
+
+            if (!AuthenticationService.Instance.IsSignedIn)
+            {
+                await AuthenticationService.Instance.SignInAnonymouslyAsync();
+            }
+
+            _servicesReady = true;
+            SetConnectButtonsInteractable(true);
+            SetFooterMessage("Start Host first, then enter its code to join as VR");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"[Relay] Unity Services initialization failed: {e}");
+            SetFooterMessage("Relay init failed — check Services link & internet");
+        }
     }
 
     private void OnEnable()
@@ -124,6 +174,116 @@ public class NetworkUI : MonoBehaviour
                 UpdatePcStatus(manager);
             }
         }
+    }
+
+    private async Task StartHostWithRelayAsync()
+    {
+        if (!_servicesReady || _isConnecting) return;
+
+        var manager = NetworkManager.Singleton;
+        if (manager == null)
+        {
+            SetFooterMessage("NetworkManager not found in scene.");
+            return;
+        }
+
+        _isConnecting = true;
+        SetConnectButtonsInteractable(false);
+        SetFooterMessage("Allocating Unity Relay session...");
+
+        try
+        {
+            Allocation allocation = await RelayService.Instance.CreateAllocationAsync(1);
+            _activeJoinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
+
+            var transport = manager.GetComponent<UnityTransport>();
+            transport.SetRelayServerData(AllocationUtils.ToRelayServerData(allocation, "dtls"));
+
+            if (_hudJoinCodeLabel != null)
+            {
+                _hudJoinCodeLabel.text = $"Code: <color=#D99B52><b>{_activeJoinCode}</b></color>";
+            }
+
+            GUIUtility.systemCopyBuffer = _activeJoinCode;
+            Debug.Log($"[Relay] Host started. Join Code (copied to clipboard): {_activeJoinCode}");
+
+            if (!manager.StartHost())
+            {
+                SetFooterMessage("Failed to start Host.");
+                SetConnectButtonsInteractable(true);
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"[Relay] StartHostWithRelay failed: {e}");
+            SetFooterMessage("Relay host failed — check Relay is enabled in Dashboard");
+            SetConnectButtonsInteractable(true);
+        }
+        finally
+        {
+            _isConnecting = false;
+        }
+    }
+
+    private async Task StartClientWithRelayAsync(string rawJoinCode)
+    {
+        if (!_servicesReady || _isConnecting) return;
+
+        string joinCode = string.IsNullOrWhiteSpace(rawJoinCode) ? "" : rawJoinCode.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(joinCode))
+        {
+            SetFooterMessage("Enter the 6-character Relay Join Code first.");
+            return;
+        }
+
+        var manager = NetworkManager.Singleton;
+        if (manager == null)
+        {
+            SetFooterMessage("NetworkManager not found in scene.");
+            return;
+        }
+
+        _isConnecting = true;
+        SetConnectButtonsInteractable(false);
+        SetFooterMessage($"Joining Relay session {joinCode}...");
+
+        try
+        {
+            JoinAllocation joinAllocation = await RelayService.Instance.JoinAllocationAsync(joinCode);
+
+            var transport = manager.GetComponent<UnityTransport>();
+            transport.SetRelayServerData(AllocationUtils.ToRelayServerData(joinAllocation, "dtls"));
+
+            manager.NetworkConfig.ConnectionData = Array.Empty<byte>();
+
+            if (!manager.StartClient())
+            {
+                SetFooterMessage("Failed to start Client.");
+                SetConnectButtonsInteractable(true);
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"[Relay] StartClientWithRelay failed: {e}");
+            SetFooterMessage("Invalid or expired Join Code — try again.");
+            SetConnectButtonsInteractable(true);
+        }
+        finally
+        {
+            _isConnecting = false;
+        }
+    }
+
+    private void SetConnectButtonsInteractable(bool interactable)
+    {
+        if (_hostButton != null) _hostButton.interactable = interactable;
+        if (_clientButton != null) _clientButton.interactable = interactable;
+        if (_joinCodeInputField != null) _joinCodeInputField.interactable = interactable;
+    }
+
+    private void SetFooterMessage(string message)
+    {
+        if (_footerLabel != null) _footerLabel.text = message;
     }
 
     private void UpdatePreviewCamera()
@@ -212,7 +372,7 @@ public class NetworkUI : MonoBehaviour
         var cardRect = card.GetComponent<RectTransform>();
         cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 0.5f);
         cardRect.pivot = new Vector2(0.5f, 0.5f);
-        cardRect.sizeDelta = new Vector2(460f, 385f);
+        cardRect.sizeDelta = new Vector2(460f, 445f);
 
         // Top warm architectural accent bar
         var accent = CreatePanel("AccentBar", card.transform, AccentColor, false, raycastTarget: false);
@@ -240,12 +400,12 @@ public class NetworkUI : MonoBehaviour
         PlaceTop(divider.GetComponent<RectTransform>(), -142f, 380f, 1f);
 
         // Primary button: PC Architect (Host)
-        CreateRoleButton(
+        _hostButton = CreateRoleButton(
             card.transform,
             "HostButton",
             "PC Architect  (Host)",
             "Overhead view  •  Move furniture  •  Pins, notes & lights",
-            -168f,
+            -164f,
             AccentColor,
             AccentHover,
             AccentPressed,
@@ -254,16 +414,19 @@ public class NetworkUI : MonoBehaviour
             () =>
             {
                 SoundEffectsManager.PlayUIClick();
-                NetworkManager.Singleton?.StartHost();
+                _ = StartHostWithRelayAsync();
             });
 
+        // Join Code Input Field for VR Client
+        _joinCodeInputField = CreateJoinCodeInput(card.transform, -254f, 380f, 42f);
+
         // Secondary button: VR Designer (Client)
-        CreateRoleButton(
+        _clientButton = CreateRoleButton(
             card.transform,
             "ClientButton",
             "VR Designer  (Client)",
             "First-person scale  •  Paint walls  •  Grab & place objects",
-            -262f,
+            -308f,
             SecondaryColor,
             SecondaryHover,
             SecondaryPressed,
@@ -272,15 +435,50 @@ public class NetworkUI : MonoBehaviour
             () =>
             {
                 SoundEffectsManager.PlayUIClick();
-                NetworkManager.Singleton?.StartClient();
+                _ = StartClientWithRelayAsync(_joinCodeInputField != null ? _joinCodeInputField.text : "");
             });
 
         // Footer hint
-        var footer = CreateLabel("Footer", card.transform, "Start Host first, then connect VR Client", 12f, FontStyles.Normal, new Color(0.55f, 0.60f, 0.69f, 0.9f), TextAlignmentOptions.Center);
-        PlaceTop(footer.rectTransform, -352f, 400f, 20f);
+        _footerLabel = CreateLabel("Footer", card.transform, "Connecting to Unity Relay services...", 12f, FontStyles.Normal, new Color(0.55f, 0.60f, 0.69f, 0.9f), TextAlignmentOptions.Center);
+        PlaceTop(_footerLabel.rectTransform, -402f, 400f, 20f);
     }
 
-    private void CreateRoleButton(
+    private TMP_InputField CreateJoinCodeInput(Transform parent, float topOffset, float width, float height)
+    {
+        var inputGo = CreatePanel("JoinCodeInput", parent, InputBgColor, true, raycastTarget: true);
+        PlaceTop(inputGo.GetComponent<RectTransform>(), topOffset, width, height);
+
+        var viewport = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
+        viewport.transform.SetParent(inputGo.transform, false);
+        var vpRect = viewport.GetComponent<RectTransform>();
+        vpRect.anchorMin = Vector2.zero;
+        vpRect.anchorMax = Vector2.one;
+        vpRect.offsetMin = new Vector2(14f, 4f);
+        vpRect.offsetMax = new Vector2(-14f, -4f);
+
+        var placeholder = CreateLabel("Placeholder", viewport.transform, "ENTER RELAY JOIN CODE...", 14f, FontStyles.Normal, TextMuted, TextAlignmentOptions.Center);
+        StretchFull(placeholder.rectTransform);
+
+        var textComponent = CreateLabel("Text", viewport.transform, "", 16f, FontStyles.Bold, TextPrimary, TextAlignmentOptions.Center);
+        textComponent.characterSpacing = 4f;
+        StretchFull(textComponent.rectTransform);
+
+        var inputField = inputGo.AddComponent<TMP_InputField>();
+        inputField.textViewport = vpRect;
+        inputField.textComponent = textComponent;
+        inputField.placeholder = placeholder;
+        inputField.characterLimit = 8;
+        inputField.contentType = TMP_InputField.ContentType.Alphanumeric;
+        inputField.onValueChanged.AddListener(val =>
+        {
+            string upper = val.ToUpperInvariant();
+            if (upper != val) inputField.SetTextWithoutNotify(upper);
+        });
+
+        return inputField;
+    }
+
+    private Button CreateRoleButton(
         Transform parent,
         string name,
         string heading,
@@ -303,6 +501,7 @@ public class NetworkUI : MonoBehaviour
         colors.highlightedColor = hover;
         colors.selectedColor = hover;
         colors.pressedColor = pressed;
+        colors.disabledColor = new Color(normal.r * 0.55f, normal.g * 0.55f, normal.b * 0.55f, 0.65f);
         colors.fadeDuration = 0.08f;
         button.colors = colors;
         button.onClick.AddListener(onClick);
@@ -312,6 +511,8 @@ public class NetworkUI : MonoBehaviour
 
         var captionText = CreateLabel("Caption", go.transform, caption, 12.5f, FontStyles.Normal, captionColor, TextAlignmentOptions.Center);
         PlaceTop(captionText.rectTransform, -42f, 356f, 20f);
+
+        return button;
     }
 
     private void BuildPcHud(Transform canvasRoot)
@@ -343,6 +544,17 @@ public class NetworkUI : MonoBehaviour
         labelRect.anchorMax = new Vector2(1f, 1f);
         labelRect.offsetMin = new Vector2(34f, 0f);
         labelRect.offsetMax = new Vector2(-12f, 0f);
+
+        // Relay Join Code pill next to StatusPill
+        var codePill = CreatePanel("JoinCodePill", _hudRoot.transform, HudBgColor, true, raycastTarget: false);
+        var codePillRect = codePill.GetComponent<RectTransform>();
+        codePillRect.anchorMin = codePillRect.anchorMax = new Vector2(0f, 1f);
+        codePillRect.pivot = new Vector2(0f, 1f);
+        codePillRect.anchoredPosition = new Vector2(392f, -20f);
+        codePillRect.sizeDelta = new Vector2(165f, 36f);
+
+        _hudJoinCodeLabel = CreateLabel("JoinCodeLabel", codePill.transform, "Code: ------", 14f, FontStyles.Bold, TextPrimary, TextAlignmentOptions.Center);
+        StretchFull(_hudJoinCodeLabel.rectTransform);
 
         // Bottom-left expanded hotkey bar (non-blocking)
         _hotkeyExpanded = CreatePanel("HotkeyBar", _hudRoot.transform, HudBgColor, true, raycastTarget: false);
