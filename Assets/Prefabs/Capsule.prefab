@@ -579,7 +579,7 @@ MonoBehaviour:
   _grabber: {fileID: 6089072602970053274}
   _generatedObjectPrefab: {fileID: 1106247323026571291, guid: 0bcb0830ca040ab419818306e6bc2e01, type: 3}
   _hfSpaceBaseUrl: https://trellis-community-trellis.hf.space
-  _hfToken: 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
+  _hfToken: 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
   _runPreprocessIfAvailable: 1
   _seed: 0
   _resolution: 1024

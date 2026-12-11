@@ -11,7 +11,8 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
-
+using UnityEngine.XR;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 public class NetworkUI : MonoBehaviour
 {
     private const float PreviewRadius = 12.5f;
@@ -157,7 +158,14 @@ public class NetworkUI : MonoBehaviour
 
         if (!connected)
         {
-            UpdatePreviewCamera();
+            if (XRSettings.isDeviceActive)
+            {
+                PositionVrMenuInFrontOfHeadset();
+            }
+            else
+            {
+                UpdatePreviewCamera();
+            }
         }
 
         bool showPcHud = manager != null && manager.IsHost && manager.IsListening;
@@ -176,6 +184,26 @@ public class NetworkUI : MonoBehaviour
         }
     }
 
+    private void PositionVrMenuInFrontOfHeadset()
+    {
+        if (_canvas == null || _vrMenuPlaced) return;
+
+        Camera vrCam = Camera.main;
+        if (vrCam == null || !vrCam.isActiveAndEnabled) return;
+
+        // Wait until Quest tracking reports a real eye height (> 0.3m above floor)
+        if (vrCam.transform.position.y < 0.3f) return;
+
+        Vector3 flatForward = Vector3.ProjectOnPlane(vrCam.transform.forward, Vector3.up).normalized;
+        if (flatForward.sqrMagnitude < 0.01f) flatForward = Vector3.forward;
+
+        RectTransform rect = _canvas.GetComponent<RectTransform>();
+        rect.position = vrCam.transform.position + flatForward * 1.2f;
+        rect.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
+        rect.localScale = new Vector3(0.0012f, 0.0012f, 0.0012f);
+
+        _vrMenuPlaced = true;
+    }
     private async Task StartHostWithRelayAsync()
     {
         if (!_servicesReady || _isConnecting) return;
@@ -288,6 +316,9 @@ public class NetworkUI : MonoBehaviour
 
     private void UpdatePreviewCamera()
     {
+        // Do not orbit the camera when inside a VR headset (the headset controls the camera)
+        if (XRSettings.isDeviceActive) return;
+
         if (_previewCamera == null)
         {
             var mainGo = GameObject.Find("Main Camera");
@@ -314,6 +345,67 @@ public class NetworkUI : MonoBehaviour
             -Mathf.Cos(rad) * PreviewRadius);
         _previewCamera.transform.position = pos;
         _previewCamera.transform.LookAt(PreviewTarget, Vector3.up);
+    }
+
+    private void BuildUI()
+    {
+        bool isVR = XRSettings.isDeviceActive;
+
+        var root = new GameObject("HouseDesignUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        _canvas = root.GetComponent<Canvas>();
+
+        if (isVR)
+        {
+            _canvas.renderMode = RenderMode.WorldSpace;
+            _canvas.worldCamera = Camera.main;
+
+            root.AddComponent<TrackedDeviceGraphicRaycaster>();
+
+            var rect = root.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(600f, 520f);
+            rect.localScale = new Vector3(0.0014f, 0.0014f, 0.0014f);
+
+            // Place 1.3m directly in front of the active VR camera, or fallback to (2, 1.35, 1.3)
+            Camera vrCam = Camera.main;
+            if (vrCam != null)
+            {
+                Vector3 flatForward = Vector3.ProjectOnPlane(vrCam.transform.forward, Vector3.up).normalized;
+                if (flatForward.sqrMagnitude < 0.01f) flatForward = Vector3.forward;
+
+                Vector3 spawnCenter = vrCam.transform.position;
+                if (spawnCenter.y < 0.5f) spawnCenter.y = 1.35f;
+
+                rect.position = spawnCenter + flatForward * 1.3f;
+                rect.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
+            }
+            else
+            {
+                rect.position = new Vector3(2f, 1.35f, 1.3f);
+                rect.rotation = Quaternion.identity;
+            }
+        }
+        else
+        {
+            // Standard 2D overlay for PC Host
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 50;
+            root.AddComponent<GraphicRaycaster>();
+
+            var scaler = root.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+        }
+
+        BuildStartOverlay(root.transform);
+        BuildPcHud(root.transform);
+
+        // In VR World Space, make the dark backdrop transparent so it doesn't put a gray wall in front of the room
+        if (isVR && _startOverlay != null && _startOverlay.TryGetComponent<Image>(out var backdropImg))
+        {
+            backdropImg.color = new Color(0f, 0f, 0f, 0f);
+            backdropImg.raycastTarget = false;
+        }
     }
 
     private void UpdatePcStatus(NetworkManager manager)
@@ -346,21 +438,7 @@ public class NetworkUI : MonoBehaviour
         if (_hotkeyCollapsed != null) _hotkeyCollapsed.SetActive(!_hudExpanded);
     }
 
-    private void BuildUI()
-    {
-        var root = new GameObject("HouseDesignUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-        _canvas = root.GetComponent<Canvas>();
-        _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        _canvas.sortingOrder = 50;
-
-        var scaler = root.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
-
-        BuildStartOverlay(root.transform);
-        BuildPcHud(root.transform);
-    }
+   
 
     private void BuildStartOverlay(Transform canvasRoot)
     {

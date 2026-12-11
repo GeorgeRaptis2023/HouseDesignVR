@@ -1,0 +1,2 @@
+C:\Users\vvr\Desktop\IEEE 3DUI 2027\HouseDesignVR\Library\Bee\Android\Prj\IL2CPP\Gradle\unityLibrary\src\main\cpp\CMakeLists.txt
+C:\Users\vvr\Desktop\IEEE 3DUI 2027\HouseDesignVR\Library\Bee\Android\Prj\IL2CPP\Gradle\unityLibrary\src\main\cpp\GameActivity\CMakeLists.txt

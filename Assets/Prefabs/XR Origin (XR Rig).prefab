@@ -375,7 +375,7 @@ MonoBehaviour:
   - {fileID: 6719258807702840438}
   - {fileID: 1066443568040663525}
   - {fileID: 4579684375080040842}
-  _remoteControllerRoots:
+  remoteControllerVisuals:
   - {fileID: 4068596626623063859}
   - {fileID: 2552876691010418208}
 --- !u!114 &4951831003393894408
