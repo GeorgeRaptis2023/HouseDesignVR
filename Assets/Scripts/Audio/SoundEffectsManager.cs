@@ -49,6 +49,7 @@ public class SoundEffectsManager : MonoBehaviour
 
     private readonly List<AudioSource> _pool = new List<AudioSource>();
     private readonly Dictionary<AudioClip, double> _lastWorldPlayAt = new Dictionary<AudioClip, double>();
+    private readonly Dictionary<SoundCue, double> _lastCuePlayAt = new Dictionary<SoundCue, double>();
 
     private AudioSource _uiSource;
     private AudioSource _ambienceSource;
@@ -276,6 +277,19 @@ public class SoundEffectsManager : MonoBehaviour
         if (float.IsNaN(speed) || float.IsInfinity(speed) || speed <= minSpeed) return 0f;
         float span = Mathf.Max(0.001f, maxSpeed - minSpeed);
         return Mathf.Clamp01((speed - minSpeed) / span);
+    }
+
+    public bool CanPlay(SoundCue cue, double now)
+    {
+        if (cue == null || !cue.HasClip) return false;
+        if (cue.cooldown <= 0f) return true;
+        return !_lastCuePlayAt.TryGetValue(cue, out double last) || (now - last) >= cue.cooldown;
+    }
+
+    public void RecordPlay(SoundCue cue, double now)
+    {
+        if (cue == null) return;
+        _lastCuePlayAt[cue] = now;
     }
 
     #endregion
