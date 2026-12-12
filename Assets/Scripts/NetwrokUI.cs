@@ -449,11 +449,14 @@ public class NetworkUI : MonoBehaviour
                 break;
 
             default: // Expanded
-                _hotkeyTargetSize = new Vector2(920f, 38f);
+                _hotkeyTargetSize = new Vector2(1180f, 38f);
                 _hotkeyLabel.alignment = TextAlignmentOptions.MidlineLeft;
                 _hotkeyLabel.text =
                     $"<color={UITheme.HexGold}><b>Drag</b></color> Move   " +
-                    $"<color={UITheme.HexGold}><b>←/→</b></color> Orbit   " +
+                    $"<color={UITheme.HexGold}><b>Arrows</b></color> Orbit   " +
+                    $"<color={UITheme.HexGold}><b>Scroll</b></color> Zoom   " +
+                    $"<color={UITheme.HexGold}><b>R-Click</b></color> Focus   " +
+                    $"<color={UITheme.HexGold}><b>R</b></color> Reset   " +
                     $"<color={UITheme.HexGold}><b>S</b></color> Furniture   " +
                     $"<color={UITheme.HexGold}><b>P</b></color> Pin   " +
                     $"<color={UITheme.HexGold}><b>T</b></color> Note   " +

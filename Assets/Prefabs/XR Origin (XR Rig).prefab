@@ -464,7 +464,6 @@ MonoBehaviour:
   _rightInteractor: {fileID: 1175541046197033970}
   _teleportInteractor: {fileID: 1089952260182727646}
   _pinPrefab: {fileID: 8330746581462076170, guid: 81db502f86a20494da3da3ebac35427c, type: 3}
-  _hintFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
 --- !u!114 &6152061398843718340
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -531,11 +530,37 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureHandleInteractor
   ShowTopMostFoldoutHeaderGroup: 1
   _camera: {fileID: 4444360693358118710}
-  _pcGrabber: {fileID: 0}
-  _notes: {fileID: 0}
   _rightHand: {fileID: 2073270363608505561}
   _rightInteractor: {fileID: 1175541046197033970}
   _font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  _handleMaterial: {fileID: 0}
+  _ropeMaterial: {fileID: 0}
+  _iteration: 0
+  _selectRange: 5
+  _spawnForwardDistance: 0.4
+  _spawnHeightBelowHead: 0.35
+  _autoCloseCardDistance: 1.6
+  _autoCloseTargetDistance: 6
+  _directGrabRadius: 0.14
+  _rayGrabDistance: 1.5
+  _deadzone: 0.08
+  _regionStep: 0.085
+  _maxDiscretePullSpan: 0.6
+  _invalidPushThreshold: 0.025
+  _cancelSupinationAngle: 105
+  _cancelExitSupinationAngle: 82
+  _angleCenterHalfBand: 24
+  _coneCenterDeadzone: 20
+  _continuousAngleCenterHalfBand: 14
+  _maxModelsPerSide: 4
+  _minArcRadius: 0.22
+  _maxArcRadius: 0.4
+  _fixedArcRadius: 0.3
+  _protractorTickHalfLength: 0.014
+  _protractorMajorTickHalfLength: 0.022
+  _minSizeDistance: 0.1
+  _maxSizeDistance: 1.05
+  _cardGlideDuration: 0.15
 --- !u!114 &2266989347401404891
 MonoBehaviour:
   m_ObjectHideFlags: 0
