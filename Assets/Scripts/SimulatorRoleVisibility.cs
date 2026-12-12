@@ -14,7 +14,7 @@ public class SimulatorRoleVisibility : MonoBehaviour
     {
         var manager = Unity.Netcode.NetworkManager.Singleton;
         bool isVrClient = manager != null && manager.IsConnectedClient && !manager.IsServer;
-        SetVisible(isVrClient || VRLobbyUI.AnyLobbyShowing);
+        SetVisible(isVrClient);
     }
 
     private void SetVisible(bool visible)
