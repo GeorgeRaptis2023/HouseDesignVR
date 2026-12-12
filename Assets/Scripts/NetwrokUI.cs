@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using TMPro;
 using Unity.AppUI.TextMateLib;
@@ -39,6 +40,12 @@ public class NetworkUI : MonoBehaviour
     [SerializeField] private float _menuButtonSpacing = 14f;
     [SerializeField] private float _menuButtonsLeftMargin = 68f;
     [SerializeField] private float _menuButtonsYOffset = -45f;
+
+    [Header("VR World-Space Lobby & LAN Discovery")]
+    [SerializeField, Tooltip("Enable in Unity Editor to preview the VR World-Space login screen without a headset.")]
+    private bool _previewVrLobbyInEditor = false;
+    [SerializeField, Tooltip("Auto-fill the desktop Join Code input when a local PC Host broadcasts its Relay code.")]
+    private bool _autoFillDesktopJoinCode = true;
 
     private static readonly Vector3 PreviewTarget = new Vector3(0f, 0.5f, 0f);
 
@@ -98,6 +105,19 @@ public class NetworkUI : MonoBehaviour
     private bool _servicesReady;
     private bool _isConnecting;
     private string _activeJoinCode = string.Empty;
+    private string _currentStatusMessage = string.Empty;
+    private string _lastAutoFilledCode = string.Empty;
+    private string _lastMultiHostSummary = string.Empty;
+    private readonly List<DiscoveredRelaySession> _desktopDiscoveryBuffer = new List<DiscoveredRelaySession>(4);
+    private LanRelayCodeDiscovery _lanDiscovery;
+    private VRLobbyUI _vrLobby;
+
+    public bool IsServicesReady => _servicesReady;
+    public bool IsConnecting => _isConnecting;
+    public string CurrentStatusMessage => _currentStatusMessage;
+    public event Action<string> StatusMessageChanged;
+
+    public Task JoinRelayAsVRAsync(string joinCode) => StartClientWithRelayAsync(joinCode);
 
     #endregion
 
@@ -112,6 +132,12 @@ public class NetworkUI : MonoBehaviour
 
         _toggleHudAction = new InputAction("Toggle HUD", InputActionType.Button, "<Keyboard>/h");
         _toggleHudAction.performed += OnToggleHud;
+
+        _lanDiscovery = new LanRelayCodeDiscovery();
+        _lanDiscovery.StartListening();
+
+        _vrLobby = GetComponent<VRLobbyUI>() ?? gameObject.AddComponent<VRLobbyUI>();
+        _vrLobby.Initialize(this, _lanDiscovery, _titleFont, _uiFont, _previewVrLobbyInEditor);
     }
 
     private async void Start()
@@ -140,6 +166,8 @@ public class NetworkUI : MonoBehaviour
         if (_canvas != null) Destroy(_canvas.gameObject);
         if (_hudRoundedSprite != null) Destroy(_hudRoundedSprite);
         if (_hudRoundedTex != null) Destroy(_hudRoundedTex);
+        _lanDiscovery?.Dispose();
+        _lanDiscovery = null;
     }
 
     private void OnToggleHud(InputAction.CallbackContext context)
@@ -165,16 +193,21 @@ public class NetworkUI : MonoBehaviour
     {
         var manager = NetworkManager.Singleton;
         bool connected = manager != null && (manager.IsClient || manager.IsServer);
+        bool vrLobbyActive = _vrLobby != null && _vrLobby.IsShowingLobby;
+        bool showDesktopOverlay = !connected && !vrLobbyActive;
 
-        if (_startOverlay != null && _startOverlay.activeSelf == connected)
+        if (_startOverlay != null && _startOverlay.activeSelf != showDesktopOverlay)
         {
-            _startOverlay.SetActive(!connected);
+            _startOverlay.SetActive(showDesktopOverlay);
         }
 
-        if (!connected)
+        if (!connected && !vrLobbyActive)
         {
             UpdatePreviewCamera();
+            TryAutoFillDesktopJoinCode();
         }
+
+        UpdateLanDiscoveryState(manager, connected);
 
         // Το HUD μένει ενεργό και όταν ανοίγει το Catalogue για να κάνει morph το keybind pill
         bool showPcHud = manager != null && manager.IsHost && manager.IsListening;
@@ -263,6 +296,11 @@ public class NetworkUI : MonoBehaviour
                 SetFooterMessage("Failed to start Host.");
                 SetConnectButtonsInteractable(true);
             }
+            else
+            {
+                _lanDiscovery?.StopListening();
+                _lanDiscovery?.StartBroadcasting(_activeJoinCode, SystemInfo.deviceName);
+            }
         }
         catch (Exception e)
         {
@@ -339,7 +377,87 @@ public class NetworkUI : MonoBehaviour
 
     private void SetFooterMessage(string message)
     {
-        if (_footerLabel != null) _footerLabel.text = message;
+        _currentStatusMessage = message ?? string.Empty;
+        if (_footerLabel != null) _footerLabel.text = _currentStatusMessage;
+        StatusMessageChanged?.Invoke(_currentStatusMessage);
+    }
+
+    private void UpdateLanDiscoveryState(NetworkManager manager, bool connected)
+    {
+        if (_lanDiscovery == null) return;
+
+        if (!connected)
+        {
+            if (_lanDiscovery.IsBroadcasting)
+                _lanDiscovery.StopBroadcasting();
+            if (!_lanDiscovery.IsListening)
+                _lanDiscovery.StartListening();
+            return;
+        }
+
+        if (manager != null && manager.IsHost)
+        {
+            bool vrConnected = manager.ConnectedClientsList != null && manager.ConnectedClientsList.Count > 1;
+            if (vrConnected)
+            {
+                if (_lanDiscovery.IsBroadcasting)
+                    _lanDiscovery.StopBroadcasting();
+            }
+            else if (!string.IsNullOrEmpty(_activeJoinCode) && !_lanDiscovery.IsBroadcasting)
+            {
+                _lanDiscovery.StartBroadcasting(_activeJoinCode, SystemInfo.deviceName);
+            }
+        }
+        else if (_lanDiscovery.IsListening)
+        {
+            _lanDiscovery.StopListening();
+        }
+    }
+
+    private void TryAutoFillDesktopJoinCode()
+    {
+        if (!_autoFillDesktopJoinCode || _lanDiscovery == null || _joinCodeInputField == null || _joinCodeInputField.isFocused)
+            return;
+
+        int count = _lanDiscovery.GetActiveSessions(4.5, _desktopDiscoveryBuffer);
+        if (count == 1)
+        {
+            _lastMultiHostSummary = string.Empty;
+            var session = _desktopDiscoveryBuffer[0];
+            bool canOverwrite = string.IsNullOrEmpty(_joinCodeInputField.text) ||
+                                string.Equals(_joinCodeInputField.text, _lastAutoFilledCode, StringComparison.OrdinalIgnoreCase);
+            if (canOverwrite && !string.Equals(_joinCodeInputField.text, session.JoinCode, StringComparison.Ordinal))
+            {
+                _joinCodeInputField.text = session.JoinCode;
+                _lastAutoFilledCode = session.JoinCode;
+
+                if (_servicesReady && !_isConnecting)
+                {
+                    SetFooterMessage($"Detected local session {session.JoinCode} ({session.HostName}) — click VR DESIGNER to join");
+                }
+            }
+        }
+        else if (count >= 2 && _servicesReady && !_isConnecting)
+        {
+            // Do not flip the input box between competing hosts; list their codes clearly in the footer
+            string codes = string.Empty;
+            int shown = Mathf.Min(count, 3);
+            for (int i = 0; i < shown; i++)
+            {
+                if (i > 0) codes += ", ";
+                codes += _desktopDiscoveryBuffer[i].JoinCode;
+            }
+            string summary = $"{count} local sessions found ({codes}) — enter the code you want";
+            if (!string.Equals(summary, _lastMultiHostSummary, StringComparison.Ordinal))
+            {
+                _lastMultiHostSummary = summary;
+                SetFooterMessage(summary);
+            }
+        }
+        else if (count == 0)
+        {
+            _lastMultiHostSummary = string.Empty;
+        }
     }
 
     #endregion
@@ -680,6 +798,36 @@ public class NetworkUI : MonoBehaviour
         footerRect.pivot = new Vector2(0f, 0.5f);
         footerRect.anchoredPosition = new Vector2(_menuButtonsLeftMargin + 18f, exitY - (_menuButtonSize.y * 0.5f) - 24f);
         footerRect.sizeDelta = new Vector2(520f, 24f);
+
+#if UNITY_EDITOR
+        // Per-window Editor shortcut so MPPM Player 2 can preview the VR World-Space Lobby
+        // while Player 1 runs normally as PC Designer Host.
+        var vrPreviewGo = CreatePanel("VrLobbyPreviewButton", _startOverlay.transform, UITheme.Hex(0x003049, 0.88f), true, raycastTarget: true);
+        var vrPreviewRect = vrPreviewGo.GetComponent<RectTransform>();
+        vrPreviewRect.anchorMin = vrPreviewRect.anchorMax = new Vector2(1f, 0f);
+        vrPreviewRect.pivot = new Vector2(1f, 0f);
+        vrPreviewRect.anchoredPosition = new Vector2(-28f, 24f);
+        vrPreviewRect.sizeDelta = new Vector2(210f, 40f);
+
+        var vrPreviewBtn = vrPreviewGo.AddComponent<Button>();
+        vrPreviewBtn.targetGraphic = vrPreviewGo.GetComponent<Image>();
+        vrPreviewBtn.onClick.AddListener(() =>
+        {
+            SoundEffectsManager.PlayUIClick();
+            _vrLobby?.SetEditorPreviewEnabled(true);
+        });
+
+        var vrPreviewLabel = CreateLabel(
+            "Label",
+            vrPreviewGo.transform,
+            "VR LOBBY PREVIEW",
+            14f,
+            FontStyles.Bold,
+            UITheme.SunflowerGold,
+            TextAlignmentOptions.Center,
+            _uiFont);
+        StretchFull(vrPreviewLabel.rectTransform);
+#endif
     }
 
     private TMP_InputField CreateJoinCodeInput(Transform parent, Vector2 anchoredPos, Vector2 size)
