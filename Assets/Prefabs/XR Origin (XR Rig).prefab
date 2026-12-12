@@ -482,6 +482,14 @@ MonoBehaviour:
   _defaultHeight: 1.8
   _maximumTrackingOffset: 12
   _requestTimeout: 5
+  _handAboveHeadOffset: 0.15
+  _raiseHoldDuration: 0.4
+  _consentDurationSeconds: 15
+  _gestureCooldownSeconds: 1
+  _blinkFadeOutDuration: 0.12
+  _blinkHoldDarkDuration: 0.04
+  _blinkFadeInDuration: 0.15
+  _blinkFailSafeTimeout: 0.75
 --- !u!114 &4792755019988071224
 MonoBehaviour:
   m_ObjectHideFlags: 0
