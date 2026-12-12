@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 1
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 9ca22510633fbfd4399f1704cd9d5c72, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -2267,15 +2267,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NetworkUI
   _titleFont: {fileID: 0}
   _uiFont: {fileID: 0}
+  _useSkyboxBackground: 1
   _useThemeBackground: 1
   _customBackgroundColor: {r: 0.92, g: 0.89, b: 0.72, a: 1}
+  _useDarkLeftPanel: 1
+  _leftPanelAlpha: 0.9
+  _dividerAngle: -36.8
+  _dividerXOffset: -290.4
   _titleLogoOverride: {fileID: 1404028623067837608, guid: 3c494f7af4de64543a263eaacee3c0f4, type: 3}
   _titleLogoSize: {x: 850, y: 200}
   _titleLogoMargin: {x: 64, y: -48}
-  _previewRadius: 12.8
-  _previewHeight: 12.09
-  _previewOrbitSpeed: 6
-  _previewHorizontalOffset: 5.19
+  _previewRadius: 15.5
+  _previewHeight: 16.4
+  _previewOrbitSpeed: 2.35
+  _previewHorizontalOffset: 7.27
   _menuButtonSize: {x: 250, y: 52}
   _menuButtonSpacing: 14
   _menuButtonsLeftMargin: 68

@@ -20,8 +20,18 @@ public class NetworkUI : MonoBehaviour
     [Header("Menu Styling")]
     [SerializeField] private TMP_FontAsset _titleFont;
     [SerializeField] private TMP_FontAsset _uiFont;
+    [SerializeField] private bool _useSkyboxBackground = true;
     [SerializeField] private bool _useThemeBackground = true;
     [SerializeField] private Color _customBackgroundColor = new Color(0.92f, 0.89f, 0.72f, 1f);
+
+    [Header("Diagonal Divider & Left Panel")]
+    [SerializeField] private bool _useDarkLeftPanel = true;
+    [Range(0f, 1f)]
+    [SerializeField] private float _leftPanelAlpha = 0.90f;
+    [SerializeField] private float _dividerAngle = -32f;
+    [SerializeField] private float _dividerXOffset = -170f; 
+    private Texture2D _leftPanelGradientTex;
+    private Sprite _leftPanelGradientSprite;
 
     [Header("Title Logo (Top-Left)")]
     [SerializeField] private Sprite _titleLogoOverride;
@@ -46,8 +56,7 @@ public class NetworkUI : MonoBehaviour
     private static readonly Color StatusConnected = new Color(0.30f, 0.85f, 0.55f, 1f);
     private static readonly Color StatusWaiting = UITheme.StatusWarning;
 
-    private static readonly Color BtnNormalText = UITheme.DeepSpaceBlue;
-    private static readonly Color ExitHoverRed = UITheme.Hex(0x9E1B1B, 1.00f); // Πιο σκούρο κόκκινο από το Flag Red
+    private static readonly Color ExitHoverColor = UITheme.PrincetonOrange;
 
     private enum HotkeyMode { Expanded, Collapsed, CatalogueOpen }
 
@@ -56,6 +65,10 @@ public class NetworkUI : MonoBehaviour
     private Canvas _canvas;
     private GameObject _startOverlay;
     private GameObject _hudRoot;
+
+    // Diagonal Divider (για live ρύθμιση στο Play Mode)
+    private RectTransform _dividerPivotRect;
+    private Image _leftBackdropImage;
 
     // Top-left Status & Relay Code Pills
     private RectTransform _statusPillRect;
@@ -140,6 +153,8 @@ public class NetworkUI : MonoBehaviour
         if (_canvas != null) Destroy(_canvas.gameObject);
         if (_hudRoundedSprite != null) Destroy(_hudRoundedSprite);
         if (_hudRoundedTex != null) Destroy(_hudRoundedTex);
+        if (_leftPanelGradientSprite != null) Destroy(_leftPanelGradientSprite);
+        if (_leftPanelGradientTex != null) Destroy(_leftPanelGradientTex);
     }
 
     private void OnToggleHud(InputAction.CallbackContext context)
@@ -174,6 +189,7 @@ public class NetworkUI : MonoBehaviour
         if (!connected)
         {
             UpdatePreviewCamera();
+            UpdateDiagonalDividerLive();
         }
 
         // Το HUD μένει ενεργό και όταν ανοίγει το Catalogue για να κάνει morph το keybind pill
@@ -363,11 +379,18 @@ public class NetworkUI : MonoBehaviour
             {
                 _previewCamera.cullingMask &= ~(1 << invisibleLayer);
             }
-            _previewCamera.clearFlags = CameraClearFlags.SolidColor;
             _previewConfigured = true;
         }
 
-        _previewCamera.backgroundColor = _useThemeBackground ? UITheme.VanillaCustard : _customBackgroundColor;
+        if (_useSkyboxBackground)
+        {
+            _previewCamera.clearFlags = CameraClearFlags.Skybox;
+        }
+        else
+        {
+            _previewCamera.clearFlags = CameraClearFlags.SolidColor;
+            _previewCamera.backgroundColor = _useThemeBackground ? UITheme.VanillaCustard : _customBackgroundColor;
+        }
 
         _previewAngle += _previewOrbitSpeed * Time.unscaledDeltaTime;
         float rad = _previewAngle * Mathf.Deg2Rad;
@@ -386,6 +409,21 @@ public class NetworkUI : MonoBehaviour
 
         _previewCamera.transform.position = shiftedPos;
         _previewCamera.transform.LookAt(shiftedTarget, Vector3.up);
+    }
+
+    private void UpdateDiagonalDividerLive()
+    {
+        if (_dividerPivotRect != null)
+        {
+            _dividerPivotRect.anchoredPosition = new Vector2(_dividerXOffset, 0f);
+            _dividerPivotRect.localRotation = Quaternion.Euler(0f, 0f, _dividerAngle);
+        }
+
+        if (_leftBackdropImage != null)
+        {
+            _leftBackdropImage.enabled = _useDarkLeftPanel;
+            _leftBackdropImage.color = UITheme.Hex(0x003049, _leftPanelAlpha);
+        }
     }
 
     private void UpdatePcStatus(NetworkManager manager)
@@ -449,14 +487,11 @@ public class NetworkUI : MonoBehaviour
                 break;
 
             default: // Expanded
-                _hotkeyTargetSize = new Vector2(1180f, 38f);
+                _hotkeyTargetSize = new Vector2(920f, 38f);
                 _hotkeyLabel.alignment = TextAlignmentOptions.MidlineLeft;
                 _hotkeyLabel.text =
                     $"<color={UITheme.HexGold}><b>Drag</b></color> Move   " +
-                    $"<color={UITheme.HexGold}><b>Arrows</b></color> Orbit   " +
-                    $"<color={UITheme.HexGold}><b>Scroll</b></color> Zoom   " +
-                    $"<color={UITheme.HexGold}><b>R-Click</b></color> Focus   " +
-                    $"<color={UITheme.HexGold}><b>R</b></color> Reset   " +
+                    $"<color={UITheme.HexGold}><b>←/→</b></color> Orbit   " +
                     $"<color={UITheme.HexGold}><b>S</b></color> Furniture   " +
                     $"<color={UITheme.HexGold}><b>P</b></color> Pin   " +
                     $"<color={UITheme.HexGold}><b>T</b></color> Note   " +
@@ -572,6 +607,11 @@ public class NetworkUI : MonoBehaviour
         _startOverlay.transform.SetParent(canvasRoot, false);
         StretchFull(_startOverlay.GetComponent<RectTransform>());
 
+        // --- DIAGONAL DIVIDER & DARK LEFT PANEL (πρώτο, πίσω από logo και κουμπιά) ---
+        BuildDiagonalDivider(_startOverlay.transform);
+
+        Color btnNormalText = _useDarkLeftPanel ? UITheme.TextPrimary : UITheme.DeepSpaceBlue;
+
         // --- TOP-LEFT LOGO ---
         if (_titleLogoOverride != null)
         {
@@ -591,13 +631,18 @@ public class NetworkUI : MonoBehaviour
         else
         {
             TMP_FontAsset chosenTitleFont = _titleFont != null ? _titleFont : _uiFont;
+            string vrAccentHex = _useDarkLeftPanel
+                ? "#" + ColorUtility.ToHtmlStringRGB(UITheme.VanillaCustard)
+                : UITheme.HexRed;
+            Color mainTitleColor = _useDarkLeftPanel ? Color.white : UITheme.DeepSpaceBlue;
+
             var titleText = CreateLabel(
                 "TitleFallback",
                 _startOverlay.transform,
-                $"HouseDesign<color={UITheme.HexRed}>VR</color>",
+                $"HouseDesign<color={vrAccentHex}>VR</color>",
                 80f,
                 FontStyles.Bold,
-                UITheme.DeepSpaceBlue,
+                mainTitleColor,
                 TextAlignmentOptions.MidlineLeft,
                 chosenTitleFont);
 
@@ -617,6 +662,7 @@ public class NetworkUI : MonoBehaviour
             "HostButton",
             "PC DESIGNER",
             new Vector2(_menuButtonsLeftMargin, topButtonY),
+            btnNormalText,
             UITheme.SunflowerGold,
             UITheme.DeepSpaceBlue,
             () =>
@@ -626,13 +672,17 @@ public class NetworkUI : MonoBehaviour
             });
 
         float clientY = topButtonY - stepY;
+        Color vrHoverFill = _useDarkLeftPanel ? UITheme.VanillaCustard : UITheme.DeepSpaceBlue;
+        Color vrHoverText = _useDarkLeftPanel ? UITheme.DeepSpaceBlue : UITheme.TextPrimary;
+
         _clientButton = CreateMinimalMenuButton(
             _startOverlay.transform,
             "ClientButton",
             "VR DESIGNER",
             new Vector2(_menuButtonsLeftMargin, clientY),
-            UITheme.DeepSpaceBlue,
-            UITheme.TextPrimary,
+            btnNormalText,
+            vrHoverFill,
+            vrHoverText,
             () =>
             {
                 string code = _joinCodeInputField != null ? _joinCodeInputField.text : string.Empty;
@@ -653,7 +703,8 @@ public class NetworkUI : MonoBehaviour
             "ExitButton",
             "EXIT",
             new Vector2(_menuButtonsLeftMargin, exitY),
-            ExitHoverRed,
+            btnNormalText,
+            ExitHoverColor,
             UITheme.TextPrimary,
             () =>
             {
@@ -666,13 +717,17 @@ public class NetworkUI : MonoBehaviour
             });
 
         // Διακριτική ένδειξη κατάστασης Relay κάτω από τα κουμπιά
+        Color footerColor = _useDarkLeftPanel
+            ? new Color(UITheme.VanillaCustard.r, UITheme.VanillaCustard.g, UITheme.VanillaCustard.b, 0.72f)
+            : UITheme.Hex(0x003049, 0.72f);
+
         _footerLabel = CreateLabel(
             "RelayStatusFooter",
             _startOverlay.transform,
             "Connecting to Unity Relay services...",
             13.5f,
             FontStyles.Normal,
-            UITheme.Hex(0x003049, 0.72f),
+            footerColor,
             TextAlignmentOptions.MidlineLeft,
             _uiFont);
         var footerRect = _footerLabel.rectTransform;
@@ -682,9 +737,84 @@ public class NetworkUI : MonoBehaviour
         footerRect.sizeDelta = new Vector2(520f, 24f);
     }
 
+    private void BuildDiagonalDivider(Transform parent)
+    {
+        var pivotGo = new GameObject("DiagonalDivider", typeof(RectTransform));
+        pivotGo.transform.SetParent(parent, false);
+        _dividerPivotRect = pivotGo.GetComponent<RectTransform>();
+        _dividerPivotRect.anchorMin = _dividerPivotRect.anchorMax = new Vector2(0.5f, 0.5f);
+        _dividerPivotRect.pivot = new Vector2(0.5f, 0.5f);
+        _dividerPivotRect.anchoredPosition = new Vector2(_dividerXOffset, 0f);
+        _dividerPivotRect.sizeDelta = new Vector2(0f, 2600f);
+        _dividerPivotRect.localRotation = Quaternion.Euler(0f, 0f, _dividerAngle);
+
+        if (_leftPanelGradientSprite == null)
+        {
+            _leftPanelGradientSprite = CreateLeftVignetteSprite(128, out _leftPanelGradientTex);
+        }
+
+        // Σκούρο vignette πάνελ: έντονο αριστερά, απαλαίνει προς τη διαγώνιο
+        var leftPanel = CreatePanel("LeftBackdrop", pivotGo.transform, UITheme.Hex(0x003049, _leftPanelAlpha), false, raycastTarget: false);
+        var lpRect = leftPanel.GetComponent<RectTransform>();
+        lpRect.anchorMin = lpRect.anchorMax = new Vector2(0.5f, 0.5f);
+        lpRect.pivot = new Vector2(1f, 0.5f);
+        lpRect.anchoredPosition = Vector2.zero;
+        lpRect.sizeDelta = new Vector2(1450f, 2600f);
+        _leftBackdropImage = leftPanel.GetComponent<Image>();
+        _leftBackdropImage.sprite = _leftPanelGradientSprite;
+        _leftBackdropImage.type = Image.Type.Simple;
+        _leftBackdropImage.enabled = _useDarkLeftPanel;
+
+        // Πρώτη γραμμή: creamy (UITheme.VanillaCustard)
+        var accentLine = CreatePanel("AccentLine", pivotGo.transform, UITheme.VanillaCustard, false, raycastTarget: false);
+        var alRect = accentLine.GetComponent<RectTransform>();
+        alRect.anchorMin = alRect.anchorMax = new Vector2(0.5f, 0.5f);
+        alRect.anchoredPosition = new Vector2(0f, 0f);
+        alRect.sizeDelta = new Vector2(5f, 2600f);
+
+        // Δεύτερη γραμμή: καθαρό λευκό με μικρό κενό δίπλα
+        var whiteLine = CreatePanel("WhiteLine", pivotGo.transform, new Color(1f, 1f, 1f, 0.92f), false, raycastTarget: false);
+        var wlRect = whiteLine.GetComponent<RectTransform>();
+        wlRect.anchorMin = wlRect.anchorMax = new Vector2(0.5f, 0.5f);
+        wlRect.anchoredPosition = new Vector2(9f, 0f);
+        wlRect.sizeDelta = new Vector2(3f, 2600f);
+    }
+
+    private static Sprite CreateLeftVignetteSprite(int width, out Texture2D texture)
+    {
+        texture = new Texture2D(width, 1, TextureFormat.RGBA32, false)
+        {
+            name = "LeftPanelVignetteGradient",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        var pixels = new Color32[width];
+        for (int x = 0; x < width; x++)
+        {
+            // t = 0 στην αριστερή/εσωτερική πλευρά (έντονο), t = 1 πάνω στη διαγώνιο (απαλό)
+            float t = x / (float)(width - 1);
+            float fade = Mathf.Clamp01((t - 0.22f) / 0.78f);
+            float alpha = Mathf.Lerp(1f, 0.18f, Mathf.SmoothStep(0f, 1f, fade));
+            pixels[x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+        return Sprite.Create(texture, new Rect(0f, 0f, width, 1f), new Vector2(0.5f, 0.5f), 100f);
+    }
+
     private TMP_InputField CreateJoinCodeInput(Transform parent, Vector2 anchoredPos, Vector2 size)
     {
-        var inputGo = CreatePanel("JoinCodeInput", parent, UITheme.Hex(0x003049, 0.09f), true, raycastTarget: true);
+        Color inputBg = _useDarkLeftPanel
+            ? new Color(1f, 1f, 1f, 0.11f)
+            : UITheme.Hex(0x003049, 0.09f);
+        Color placeholderColor = _useDarkLeftPanel
+            ? new Color(UITheme.VanillaCustard.r, UITheme.VanillaCustard.g, UITheme.VanillaCustard.b, 0.52f)
+            : UITheme.Hex(0x003049, 0.48f);
+        Color inputTextColor = _useDarkLeftPanel ? UITheme.TextPrimary : UITheme.DeepSpaceBlue;
+
+        var inputGo = CreatePanel("JoinCodeInput", parent, inputBg, true, raycastTarget: true);
         var rect = inputGo.GetComponent<RectTransform>();
         rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
         rect.pivot = new Vector2(0f, 0.5f);
@@ -699,11 +829,11 @@ public class NetworkUI : MonoBehaviour
         vpRect.offsetMin = new Vector2(18f, 4f);
         vpRect.offsetMax = new Vector2(-18f, -4f);
 
-        var placeholder = CreateLabel("Placeholder", viewport.transform, "RELAY JOIN CODE...", 13.5f, FontStyles.Bold, UITheme.Hex(0x003049, 0.48f), TextAlignmentOptions.MidlineLeft, _uiFont);
+        var placeholder = CreateLabel("Placeholder", viewport.transform, "RELAY JOIN CODE...", 13.5f, FontStyles.Bold, placeholderColor, TextAlignmentOptions.MidlineLeft, _uiFont);
         placeholder.characterSpacing = 2.4f;
         StretchFull(placeholder.rectTransform);
 
-        var textComponent = CreateLabel("Text", viewport.transform, string.Empty, 16.5f, FontStyles.Bold, UITheme.DeepSpaceBlue, TextAlignmentOptions.MidlineLeft, _uiFont);
+        var textComponent = CreateLabel("Text", viewport.transform, string.Empty, 16.5f, FontStyles.Bold, inputTextColor, TextAlignmentOptions.MidlineLeft, _uiFont);
         textComponent.characterSpacing = 4f;
         StretchFull(textComponent.rectTransform);
 
@@ -711,7 +841,7 @@ public class NetworkUI : MonoBehaviour
         inputField.textViewport = vpRect;
         inputField.textComponent = textComponent;
         inputField.placeholder = placeholder;
-        inputField.caretColor = UITheme.PrincetonOrange;
+        inputField.caretColor = UITheme.SunflowerGold;
         inputField.customCaretColor = true;
         inputField.selectionColor = UITheme.Hex(0xFCBF49, 0.45f);
         inputField.characterLimit = 8;
@@ -731,6 +861,7 @@ public class NetworkUI : MonoBehaviour
         string name,
         string labelText,
         Vector2 anchoredPos,
+        Color normalTextColor,
         Color hoverFillColor,
         Color hoverTextColor,
         UnityEngine.Events.UnityAction onClick)
@@ -761,7 +892,7 @@ public class NetworkUI : MonoBehaviour
         button.transition = Selectable.Transition.None;
         button.onClick.AddListener(onClick);
 
-        var label = CreateLabel("Label", go.transform, labelText, 19.5f, FontStyles.Bold, BtnNormalText, TextAlignmentOptions.MidlineLeft, _uiFont);
+        var label = CreateLabel("Label", go.transform, labelText, 19.5f, FontStyles.Bold, normalTextColor, TextAlignmentOptions.MidlineLeft, _uiFont);
         label.characterSpacing = 3.2f;
         var labelRect = label.rectTransform;
         labelRect.anchorMin = Vector2.zero;
@@ -779,7 +910,7 @@ public class NetworkUI : MonoBehaviour
             centeredPos,
             transparentHover,
             hoverFillColor,
-            BtnNormalText,
+            normalTextColor,
             hoverTextColor);
 
         return button;
