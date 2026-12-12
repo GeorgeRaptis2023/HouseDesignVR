@@ -56,7 +56,7 @@ public class NetworkUI : MonoBehaviour
     private static readonly Color StatusConnected = new Color(0.30f, 0.85f, 0.55f, 1f);
     private static readonly Color StatusWaiting = UITheme.StatusWarning;
 
-    private static readonly Color ExitHoverColor = UITheme.PrincetonOrange;
+    private static readonly Color ExitHoverColor = UITheme.Hex(0xD62828, 1.00f); // Flag Red (ή UITheme.FlagRed αν υπάρχει στο UITheme.cs)
 
     private enum HotkeyMode { Expanded, Collapsed, CatalogueOpen }
 
@@ -155,8 +155,8 @@ public class NetworkUI : MonoBehaviour
         if (_hudRoundedTex != null) Destroy(_hudRoundedTex);
         if (_leftPanelGradientSprite != null) Destroy(_leftPanelGradientSprite);
         if (_leftPanelGradientTex != null) Destroy(_leftPanelGradientTex);
-        _lanDiscovery?.Dispose();
-        _lanDiscovery = null;
+        //_lanDiscovery?.Dispose();
+        //_lanDiscovery = null;
     }
 
     private void OnToggleHud(InputAction.CallbackContext context)
@@ -231,9 +231,6 @@ public class NetworkUI : MonoBehaviour
                 await AuthenticationService.Instance.SignInAnonymouslyAsync();
             }
 
-            _servicesReady = true;
-            SetConnectButtonsInteractable(true);
-            SetFooterMessage("Start PC Designer first, or enter a Join Code for VR");
         }
         catch (Exception e)
         {
@@ -661,11 +658,11 @@ public class NetworkUI : MonoBehaviour
         _hostButton = CreateMinimalMenuButton(
             _startOverlay.transform,
             "HostButton",
-            "PC DESIGNER",
+            "PC ARCHITECT",
             new Vector2(_menuButtonsLeftMargin, topButtonY),
             btnNormalText,
-            UITheme.SunflowerGold,
             UITheme.DeepSpaceBlue,
+            UITheme.TextPrimary,
             () =>
             {
                 SoundEffectsManager.PlayUIClick();
@@ -682,8 +679,8 @@ public class NetworkUI : MonoBehaviour
             "VR DESIGNER",
             new Vector2(_menuButtonsLeftMargin, clientY),
             btnNormalText,
-            vrHoverFill,
-            vrHoverText,
+            UITheme.VanillaCustard,
+            UITheme.DeepSpaceBlue,
             () =>
             {
                 string code = _joinCodeInputField != null ? _joinCodeInputField.text : string.Empty;
