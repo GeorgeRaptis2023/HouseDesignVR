@@ -2305,10 +2305,38 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a1b2c3d4e5f64789a0b1c2d3e4f50002, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SoundEffectsManager
-  _library: {fileID: 11400000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50200, type: 2}
   _poolSize: 12
+  _sfxMasterVolume: 0.85
+  _typingMinInterval: 0.045
+  _worldMinInterval: 0.06
   _playAmbienceOnStart: 1
   _ambienceToggleKey: 28
+  _indoorAirLoop: {fileID: 8300000, guid: 58b2f6b1fe15c344096a3d7d8846a573, type: 3}
+  _indoorAirVolume: 0.1
+  _musicLoop: {fileID: 0}
+  _musicVolume: 0.16
+  _musicDuckCutoff: 1600
+  _uiClickClips:
+  - {fileID: 8300000, guid: cd5ea88fbf32e0749862826dc1cd9da9, type: 3}
+  _uiHoverClips:
+  - {fileID: 8300000, guid: cd5ea88fbf32e0749862826dc1cd9da9, type: 3}
+  _menuOpenClip: {fileID: 8300000, guid: 8e45b6e842648f84a992908cf1ccca65, type: 3}
+  _menuCloseClip: {fileID: 8300000, guid: cd5ea88fbf32e0749862826dc1cd9da9, type: 3}
+  _cardToggleClip: {fileID: 8300000, guid: bff026b63c37b6a4c989ffe20a194350, type: 3}
+  _modeToggleClip: {fileID: 8300000, guid: 898947bb4e594364aa43a3310ae98823, type: 3}
+  _typingClips:
+  - {fileID: 8300000, guid: 2a028019ce9295a48b645af0dbf67524, type: 3}
+  _sendToVrClip: {fileID: 8300000, guid: cebfd32827c796f499064c1f73c36dde, type: 3}
+  _vrConnectedClip: {fileID: 8300000, guid: 9830b704477827e4ba71861a3ce6e1b5, type: 3}
+  _pinPlaceClip: {fileID: 8300000, guid: 1f90eafcef538744fa8fbc9b098f2deb, type: 3}
+  _notePublishClip: {fileID: 8300000, guid: 898947bb4e594364aa43a3310ae98823, type: 3}
+  _vrTeleportClip: {fileID: 0}
+  _objectGrabClip: {fileID: 0}
+  _objectPlaceClip: {fileID: 0}
+  _objectImpactClip: {fileID: 0}
+  _wallPaintClip: {fileID: 0}
+  _lightToggleClip: {fileID: 0}
+  _errorClip: {fileID: 8300000, guid: c204f18d57b981649a14e6c3a20ba8c8, type: 3}
 --- !u!1 &2103104374
 GameObject:
   m_ObjectHideFlags: 0

@@ -151,7 +151,6 @@ public class PCSceneNoteTool : NetworkBehaviour
             _input.onSubmit.AddListener(OnInputSubmit);
             _panel.SetActive(false);
 
-            // Το παλιό hint του prefab μένει κλειστό — πλέον χρησιμοποιούμε το NetworkUI.ShowModeHint
             if (_hint != null) _hint.gameObject.SetActive(false);
         }
 
@@ -211,7 +210,6 @@ public class PCSceneNoteTool : NetworkBehaviour
 
     private void LateUpdate()
     {
-        BillboardViews();
         if (!IsLocalPC || _editor == null) return;
 
         if (_grabSuppressed && Mode == ToolMode.Idle && !_mouseDown) RestoreGrab();
@@ -219,7 +217,7 @@ public class PCSceneNoteTool : NetworkBehaviour
         if (_cancelPending)
         {
             _cancelPending = false;
-            FinishEditing();
+            FinishEditing(playCancelSound: true);
             return;
         }
 
@@ -229,7 +227,6 @@ public class PCSceneNoteTool : NetworkBehaviour
             bool canStart = Mode == ToolMode.Idle &&
                             !FurnitureHandleInteractor.PCEditingActive &&
                             !PCFurnitureMenu.IsOpen &&
-                            !PCPinPopover.IsOpen &&
                             !ScenePinTool.PCPlacementActive &&
                             !PCVRRelocator.PCPlacementActive &&
                             !AnotherTextFieldFocused();
@@ -259,11 +256,12 @@ public class PCSceneNoteTool : NetworkBehaviour
             if (Mode == ToolMode.Editing && _compositionLength == 0)
             {
                 if (string.IsNullOrWhiteSpace(_input.text))
-                    FinishEditing();
+                    FinishEditing(playCancelSound: true);
                 else if (TryCommitNote(_draftPosition, _draftNormal, _input.text, out string error))
-                    FinishEditing();
+                    FinishEditing(playCancelSound: false);
                 else
                 {
+                    SoundEffectsManager.PlayError();
                     SetStatus(error);
                     _input.ActivateInputField();
                 }
@@ -291,6 +289,7 @@ public class PCSceneNoteTool : NetworkBehaviour
         }
 
         Mode = ToolMode.Placing;
+        SoundEffectsManager.PlayModeToggle(true);
         NetworkUI.ShowModeHint($"<color={UITheme.HexGold}><b>NOTE</b></color>  •  Click a surface to place a note  (<color={UITheme.HexGold}><b>T / Esc</b></color> cancel)");
     }
 
@@ -303,6 +302,7 @@ public class PCSceneNoteTool : NetworkBehaviour
             _draftNormal = hit.normal;
             _draft = CreateView(new NoteRecord { Position = hit.point, Normal = hit.normal });
             Mode = ToolMode.Editing;
+            SoundEffectsManager.PlayUIClick();
 
             NetworkUI.ShowModeHint($"<color={UITheme.HexGold}><b>NOTE</b></color>  •  Type note & press <color={UITheme.HexGold}><b>Enter</b></color>  (<color={UITheme.HexGold}><b>Esc</b></color> cancel)");
 
@@ -313,11 +313,12 @@ public class PCSceneNoteTool : NetworkBehaviour
         }
         else
         {
+            SoundEffectsManager.PlayError();
             NetworkUI.ShowModeHint($"<color={UITheme.HexGold}><b>NOTE</b></color>  •  Click a surface to place a note  (<color={UITheme.HexGold}><b>T / Esc</b></color> cancel)");
         }
     }
 
-    private void FinishEditing()
+    private void FinishEditing(bool playCancelSound = false)
     {
         bool wasActive = Mode != ToolMode.Idle;
         Mode = ToolMode.Idle;
@@ -336,7 +337,11 @@ public class PCSceneNoteTool : NetworkBehaviour
 
         if (_panel != null) _panel.SetActive(false);
         if (_hint != null) _hint.gameObject.SetActive(false);
-        if (wasActive) NetworkUI.HideModeHint();
+        if (wasActive)
+        {
+            if (playCancelSound) SoundEffectsManager.PlayModeToggle(false);
+            NetworkUI.HideModeHint();
+        }
 
         if (EventSystem.current != null && _input != null &&
             EventSystem.current.currentSelectedGameObject == _input.gameObject)
@@ -360,6 +365,7 @@ public class PCSceneNoteTool : NetworkBehaviour
     {
         if (_draft != null) UpdateViewText(_draft, text);
         if (_status != null) _status.text = string.Empty;
+        SoundEffectsManager.PlayTyping();
     }
 
     private void SetStatus(string error)
@@ -451,7 +457,14 @@ public class PCSceneNoteTool : NetworkBehaviour
         return true;
     }
 
-    private void OnNotesChanged(NetworkListEvent<NoteRecord> change) => ReplayNotes();
+    private void OnNotesChanged(NetworkListEvent<NoteRecord> change)
+    {
+        ReplayNotes();
+        if (change.Type == NetworkListEvent<NoteRecord>.EventType.Add)
+        {
+            SoundEffectsManager.PlayNotePublished(change.Value.Position);
+        }
+    }
 
     private void ReplayNotes()
     {
@@ -566,12 +579,12 @@ public class PCSceneNoteTool : NetworkBehaviour
 
     private void OnApplicationFocus(bool focused)
     {
-        if (!focused && IsLocalPC && Mode != ToolMode.Idle) FinishEditing();
+        if (!focused && IsLocalPC && Mode != ToolMode.Idle) FinishEditing(playCancelSound: false);
     }
 
     private void OnDisable()
     {
-        if (Mode != ToolMode.Idle) FinishEditing();
+        if (Mode != ToolMode.Idle) FinishEditing(playCancelSound: false);
         RestoreGrab();
         _arm?.Disable();
         _click?.Disable();
@@ -584,7 +597,7 @@ public class PCSceneNoteTool : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         _notes.OnListChanged -= OnNotesChanged;
-        if (Mode != ToolMode.Idle) FinishEditing();
+        if (Mode != ToolMode.Idle) FinishEditing(playCancelSound: false);
         RestoreGrab();
 
         if (_editor != null) Destroy(_editor);

@@ -232,20 +232,23 @@ public class PCFurnitureMenu : NetworkBehaviour
                 if (SharedScenePins.Instance != null &&
                     SharedScenePins.Instance.AssignPinContent(_targetPinId.Value, _selected, noteText, out pinError))
                 {
-                    SoundEffectsManager.PlayUIClick();
-                    Close();
+                    SoundEffectsManager.PlaySendToVR();
+                    Close(playSound: false);
                 }
                 else
                 {
+                    SoundEffectsManager.PlayError();
                     SetStatusMessage(string.IsNullOrEmpty(pinError) ? "Select at least 1 item to send." : pinError, 3f);
                 }
             }
             else if (_palette.Publish(_selected, out string error))
             {
-                Close();
+                SoundEffectsManager.PlaySendToVR();
+                Close(playSound: false);
             }
             else
             {
+                SoundEffectsManager.PlayError();
                 SetStatusMessage(string.IsNullOrEmpty(error) ? "Select at least 1 item to send." : error, 3f);
             }
         }
@@ -268,6 +271,7 @@ public class PCFurnitureMenu : NetworkBehaviour
 
         if (!_pinPopover.Open(pinId, pinWorldPos, pcCamera)) return false;
 
+        SoundEffectsManager.PlayMenuOpen();
         _cursorLock = Cursor.lockState;
         _cursorVisible = Cursor.visible;
         if (!_suppressed)
@@ -361,6 +365,7 @@ public class PCFurnitureMenu : NetworkBehaviour
         _open = true;
         IsOpen = true;
         _menu.SetActive(true);
+        SoundEffectsManager.PlayMenuOpen();
         if (_scroll != null) _scroll.verticalNormalizedPosition = 1f;
 
         _cursorLock = Cursor.lockState;
@@ -379,14 +384,16 @@ public class PCFurnitureMenu : NetworkBehaviour
         SetStatusMessage(string.Empty);
     }
 
-    private void Close()
+    private void Close(bool playSound = true)
     {
+        bool wasOpen = _open;
         _open = false;
         _submitPending = false;
         _togglePending = false;
         _targetPinId = null;
         SharedScenePins.Instance?.SetPCSelectedPin(null);
         if (_menu != null) _menu.SetActive(false);
+        if (wasOpen && playSound) SoundEffectsManager.PlayMenuClose();
         Cursor.lockState = _cursorLock;
         Cursor.visible = _cursorVisible;
         ClearUiSelection();
@@ -407,17 +414,20 @@ public class PCFurnitureMenu : NetworkBehaviour
         {
             if (_selected.Count >= 7)
             {
+                SoundEffectsManager.PlayError();
                 SetStatusMessage("Maximum 7 items selected.", 2.5f);
                 ClearUiSelection();
                 return;
             }
             _selected.Add(id);
             ApplyCardVisual(_cards[id], true);
+            SoundEffectsManager.PlayCardToggle(true);
         }
         else
         {
             _selected.Remove(id);
             ApplyCardVisual(_cards[id], false);
+            SoundEffectsManager.PlayCardToggle(false);
         }
 
         UpdateSelectionVisuals();
@@ -470,12 +480,14 @@ public class PCFurnitureMenu : NetworkBehaviour
     {
         _searchQuery = value != null ? value.Trim() : string.Empty;
         if (_clearSearchBtn != null) _clearSearchBtn.SetActive(!string.IsNullOrEmpty(_searchQuery));
+        SoundEffectsManager.PlayTyping();
         ApplyFilters();
     }
 
     private void SelectCategory(string category)
     {
         _activeCategory = category;
+        SoundEffectsManager.PlayUIClick();
         UpdateCategoryTabVisuals();
         ApplyFilters();
         ClearUiSelection();
@@ -714,7 +726,15 @@ public class PCFurnitureMenu : NetworkBehaviour
 
         var clearBtn = clearGo.gameObject.AddComponent<Button>();
         clearBtn.targetGraphic = clearLabel;
-        clearBtn.onClick.AddListener(() => { _searchInput.text = string.Empty; ClearUiSelection(); });
+        clearBtn.onClick.AddListener(() =>
+        {
+            SoundEffectsManager.PlayUIClick();
+            _searchInput.SetTextWithoutNotify(string.Empty);
+            _searchQuery = string.Empty;
+            if (_clearSearchBtn != null) _clearSearchBtn.SetActive(false);
+            ApplyFilters();
+            ClearUiSelection();
+        });
 
         _clearSearchBtn = clearGo.gameObject;
         _clearSearchBtn.SetActive(false);
@@ -888,6 +908,7 @@ public class PCFurnitureMenu : NetworkBehaviour
         _pinNoteInput.selectionColor = new Color(0.85f, 0.61f, 0.32f, 0.35f);
         _pinNoteInput.lineType = TMP_InputField.LineType.SingleLine;
         _pinNoteInput.characterLimit = SharedScenePins.MaxNoteCharacters;
+        _pinNoteInput.onValueChanged.AddListener(_ => SoundEffectsManager.PlayTyping());
 
         _pinNoteBar = bar.gameObject;
         _pinNoteBar.SetActive(false);
@@ -1029,7 +1050,7 @@ public class PCFurnitureMenu : NetworkBehaviour
             {
                 SharedScenePins.Instance.DeletePin(_targetPinId.Value);
                 SoundEffectsManager.PlayUIClick();
-                Close();
+                Close(playSound: false);
             }
         });
         _deletePinBtn = deleteBtnGo.gameObject;
@@ -1177,7 +1198,7 @@ public class PCFurnitureMenu : NetworkBehaviour
     private void OnDisable()
     {
         if (_pinPopover != null) _pinPopover.Close();
-        if (_open) Close();
+        if (_open) Close(playSound: false);
         _mouseHeld = false;
         Restore();
         _toggle?.Disable();
@@ -1189,7 +1210,7 @@ public class PCFurnitureMenu : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         if (_pinPopover != null) _pinPopover.Close();
-        if (_open) Close();
+        if (_open) Close(playSound: false);
         _mouseHeld = false;
         Restore();
         _toggle?.Disable();

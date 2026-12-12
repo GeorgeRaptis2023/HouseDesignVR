@@ -42,7 +42,7 @@ public class ScenePinTool : NetworkBehaviour
     private void Awake()
     {
         _pcArm = new InputAction("Toggle PC pin", InputActionType.Button, "<Keyboard>/p");
-        _vrArm = new InputAction("Toggle VR pin", InputActionType.Button, "<XRController>{LeftHand}/secondaryButton");
+        _vrArm = new InputAction("Toggle VR pin", InputActionType.Button, "<XRController>{RightHand}/secondaryButton");
         _click = new InputAction("Place PC pin", InputActionType.Button, "<Mouse>/leftButton");
         _trigger = new InputAction("Place VR pin", InputActionType.Button, "<XRController>{RightHand}/{TriggerButton}");
         _pointer = new InputAction("Pin pointer", InputActionType.Value, "<Mouse>/position");
@@ -104,7 +104,7 @@ public class ScenePinTool : NetworkBehaviour
 
     private void OnCancel(InputAction.CallbackContext context)
     {
-        if (IsPlacing) StopPlacement();
+        if (IsPlacing) StopPlacement(playCancelSound: true);
     }
 
     #endregion
@@ -115,7 +115,6 @@ public class ScenePinTool : NetworkBehaviour
     {
         if (FurnitureHandleInteractor.PCEditingActive ||
             PCFurnitureMenu.IsOpen ||
-            PCPinPopover.IsOpen ||
             PCVRRelocator.PCPlacementActive)
         {
             return true;
@@ -163,7 +162,8 @@ public class ScenePinTool : NetworkBehaviour
                 _pcGrabber.enabled = false;
             }
 
-            NetworkUI.ShowModeHint($"<color={UITheme.HexGold}><b>PIN</b></color>  •  Click surface to place a placeholder pin  (<color={UITheme.HexGold}><b>P / Esc</b></color> cancel)");
+            SoundEffectsManager.PlayModeToggle(true);
+            NetworkUI.ShowModeHint($"<color={UITheme.HexGold}><b>PIN</b></color>  •  Click a surface to place a pin  (<color={UITheme.HexGold}><b>P / Esc</b></color> cancel)");
         }
         else if (_wallPainter != null && !_paintSuppressed)
         {
@@ -173,12 +173,13 @@ public class ScenePinTool : NetworkBehaviour
         }
     }
 
-    private void StopPlacement()
+    private void StopPlacement(bool playCancelSound = false)
     {
         if (IsPlacing && IsPC)
         {
             Cursor.lockState = _previousCursorLock;
             Cursor.visible = _previousCursorVisible;
+            if (playCancelSound) SoundEffectsManager.PlayModeToggle(false);
             NetworkUI.HideModeHint();
         }
 
@@ -216,7 +217,7 @@ public class ScenePinTool : NetworkBehaviour
         if (_armPending)
         {
             _armPending = false;
-            if (IsPlacing) StopPlacement();
+            if (IsPlacing) StopPlacement(playCancelSound: true);
             else StartPlacement();
         }
 
@@ -248,7 +249,7 @@ public class ScenePinTool : NetworkBehaviour
                 ray = new Ray(origin.position, origin.forward);
             }
 
-            valid = SharedScenePins.RaycastIgnoringPins(ray, IsPC ? state.PCReach : state.VRReach, IsPC ? _pcMask : ~0, out surface);
+            valid = Physics.Raycast(ray, out surface, IsPC ? state.PCReach : state.VRReach, IsPC ? _pcMask : ~0, QueryTriggerInteraction.Ignore);
         }
 
         if (_preview != null)
@@ -268,7 +269,11 @@ public class ScenePinTool : NetworkBehaviour
         if (valid)
         {
             state.RequestPin(ray);
-            StopPlacement();
+            StopPlacement(playCancelSound: false);
+        }
+        else if (IsPC && !blocked)
+        {
+            SoundEffectsManager.PlayError();
         }
     }
 
@@ -278,7 +283,7 @@ public class ScenePinTool : NetworkBehaviour
 
     private void OnDisable()
     {
-        StopPlacement();
+        StopPlacement(playCancelSound: false);
         _mouseHeld = false;
         RestoreInteractions();
         _pcArm?.Disable();
@@ -291,7 +296,7 @@ public class ScenePinTool : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
-        StopPlacement();
+        StopPlacement(playCancelSound: false);
         _mouseHeld = false;
         RestoreInteractions();
         _pcArm?.Disable();

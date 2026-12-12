@@ -149,6 +149,7 @@ public class NetworkUI : MonoBehaviour
         if (PCFurnitureMenu.IsOpen || IsTypingInInputField()) return;
 
         _hudExpanded = !_hudExpanded;
+        SoundEffectsManager.PlayModeToggle(_hudExpanded);
         RefreshHotkeyState(immediate: false);
     }
 
@@ -231,6 +232,7 @@ public class NetworkUI : MonoBehaviour
         var manager = NetworkManager.Singleton;
         if (manager == null)
         {
+            SoundEffectsManager.PlayError();
             SetFooterMessage("NetworkManager not found in scene.");
             return;
         }
@@ -257,6 +259,7 @@ public class NetworkUI : MonoBehaviour
 
             if (!manager.StartHost())
             {
+                SoundEffectsManager.PlayError();
                 SetFooterMessage("Failed to start Host.");
                 SetConnectButtonsInteractable(true);
             }
@@ -264,6 +267,7 @@ public class NetworkUI : MonoBehaviour
         catch (Exception e)
         {
             Debug.LogError($"[Relay] StartHostWithRelay failed: {e}");
+            SoundEffectsManager.PlayError();
             SetFooterMessage("Relay host failed — check Relay is enabled in Dashboard");
             SetConnectButtonsInteractable(true);
         }
@@ -280,6 +284,7 @@ public class NetworkUI : MonoBehaviour
         string joinCode = string.IsNullOrWhiteSpace(rawJoinCode) ? string.Empty : rawJoinCode.Trim().ToUpperInvariant();
         if (string.IsNullOrEmpty(joinCode))
         {
+            SoundEffectsManager.PlayError();
             SetFooterMessage("Enter the 6-character Relay Join Code first.");
             return;
         }
@@ -287,6 +292,7 @@ public class NetworkUI : MonoBehaviour
         var manager = NetworkManager.Singleton;
         if (manager == null)
         {
+            SoundEffectsManager.PlayError();
             SetFooterMessage("NetworkManager not found in scene.");
             return;
         }
@@ -306,6 +312,7 @@ public class NetworkUI : MonoBehaviour
 
             if (!manager.StartClient())
             {
+                SoundEffectsManager.PlayError();
                 SetFooterMessage("Failed to start Client.");
                 SetConnectButtonsInteractable(true);
             }
@@ -313,6 +320,7 @@ public class NetworkUI : MonoBehaviour
         catch (Exception e)
         {
             Debug.LogError($"[Relay] StartClientWithRelay failed: {e}");
+            SoundEffectsManager.PlayError();
             SetFooterMessage("Invalid or expired Join Code — try again.");
             SetConnectButtonsInteractable(true);
         }
@@ -401,6 +409,11 @@ public class NetworkUI : MonoBehaviour
                 _statusLabel.ForceMeshUpdate();
                 _statusTargetWidth = Mathf.Max(260f, _statusLabel.preferredWidth + 52f);
             }
+        }
+
+        if (vrConnected && !_lastVrConnected)
+        {
+            SoundEffectsManager.PlayVRConnected();
         }
 
         if (_statusDot != null && (vrConnected != _lastVrConnected || _statusDot.color == Color.clear))
@@ -619,8 +632,9 @@ public class NetworkUI : MonoBehaviour
             UITheme.TextPrimary,
             () =>
             {
-                SoundEffectsManager.PlayUIClick();
-                _ = StartClientWithRelayAsync(_joinCodeInputField != null ? _joinCodeInputField.text : string.Empty);
+                string code = _joinCodeInputField != null ? _joinCodeInputField.text : string.Empty;
+                if (!string.IsNullOrWhiteSpace(code)) SoundEffectsManager.PlayUIClick();
+                _ = StartClientWithRelayAsync(code);
             });
 
         // Διακριτικό πεδίο εισαγωγής Relay Join Code ακριβώς κάτω από το VR DESIGNER
@@ -701,6 +715,7 @@ public class NetworkUI : MonoBehaviour
         inputField.contentType = TMP_InputField.ContentType.Alphanumeric;
         inputField.onValueChanged.AddListener(val =>
         {
+            SoundEffectsManager.PlayTyping();
             string upper = val.ToUpperInvariant();
             if (upper != val) inputField.SetTextWithoutNotify(upper);
         });
@@ -989,7 +1004,15 @@ public class NetworkUI : MonoBehaviour
             _pressed = false;
         }
 
-        public void OnPointerEnter(PointerEventData eventData) => _hovered = true;
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (!_hovered && (_button == null || _button.interactable))
+            {
+                SoundEffectsManager.PlayUIHover();
+            }
+            _hovered = true;
+        }
+
         public void OnPointerExit(PointerEventData eventData) { _hovered = false; _pressed = false; }
         public void OnPointerDown(PointerEventData eventData) => _pressed = true;
         public void OnPointerUp(PointerEventData eventData) => _pressed = false;

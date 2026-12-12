@@ -338,6 +338,7 @@ public class PCPinPopover : MonoBehaviour
         _noteInput.lineType = TMP_InputField.LineType.SingleLine;
         _noteInput.characterLimit = SharedScenePins.MaxNoteCharacters;
         _noteInput.onSubmit.AddListener(_ => { if (_open) _submitPending = true; });
+        _noteInput.onValueChanged.AddListener(_ => SoundEffectsManager.PlayTyping());
 
         // Status line
         _statusLabel = CreateLabel("Status", bg.transform, string.Empty, 13f, FontStyles.Bold, UITheme.StatusWarning, TextAlignmentOptions.MidlineLeft);

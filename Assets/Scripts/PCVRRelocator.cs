@@ -83,7 +83,7 @@ public class PCVRRelocator : NetworkBehaviour
 
     private void OnCancel(InputAction.CallbackContext context)
     {
-        if (_choosing) StopChoosing();
+        if (_choosing) StopChoosing(playCancelSound: true);
     }
 
     #endregion
@@ -94,7 +94,6 @@ public class PCVRRelocator : NetworkBehaviour
     {
         if (FurnitureHandleInteractor.PCEditingActive ||
             PCFurnitureMenu.IsOpen ||
-            PCPinPopover.IsOpen ||
             (_noteTool != null && _noteTool.Mode != PCSceneNoteTool.ToolMode.Idle) ||
             ScenePinTool.PCPlacementActive)
         {
@@ -126,15 +125,17 @@ public class PCVRRelocator : NetworkBehaviour
             _grabber.enabled = false;
         }
 
+        SoundEffectsManager.PlayModeToggle(true);
         ShowHint($"<color={UITheme.HexGold}><b>MOVE VR</b></color>  •  Click a clear floor area  (<color={UITheme.HexGold}><b>M / Esc</b></color> cancel)");
     }
 
-    private void StopChoosing()
+    private void StopChoosing(bool playCancelSound = false)
     {
         if (_choosing)
         {
             Cursor.lockState = _previousLock;
             Cursor.visible = _previousVisible;
+            if (playCancelSound) SoundEffectsManager.PlayModeToggle(false);
             NetworkUI.HideModeHint();
         }
 
@@ -161,7 +162,7 @@ public class PCVRRelocator : NetworkBehaviour
         if (_togglePending)
         {
             _togglePending = false;
-            if (_choosing) StopChoosing();
+            if (_choosing) StopChoosing(playCancelSound: true);
             else BeginChoosing();
         }
 
@@ -180,6 +181,7 @@ public class PCVRRelocator : NetworkBehaviour
         if (!Physics.Raycast(ray, out var hit, _maxReach, _mask, QueryTriggerInteraction.Ignore) ||
             Vector3.Dot(hit.normal, Vector3.up) < _minimumFloorNormal)
         {
+            SoundEffectsManager.PlayError();
             ShowHint($"<color={UITheme.HexGold}><b>MOVE VR</b></color>  •  Click the floor, not a wall  (<color={UITheme.HexGold}><b>M / Esc</b></color> cancel)");
             return;
         }
@@ -201,14 +203,21 @@ public class PCVRRelocator : NetworkBehaviour
 
         if (target == null)
         {
+            SoundEffectsManager.PlayError();
             ShowHint($"<color={UITheme.HexGold}><b>MOVE VR</b></color>  •  No VR player connected  (<color={UITheme.HexGold}><b>M / Esc</b></color> cancel)");
             return;
         }
 
         if (target.RequestFromHost(hit.point, out string error))
-            StopChoosing();
+        {
+            SoundEffectsManager.PlayVRTeleport(hit.point);
+            StopChoosing(playCancelSound: false);
+        }
         else
+        {
+            SoundEffectsManager.PlayError();
             ShowHint($"<color={UITheme.HexGold}><b>MOVE VR</b></color>  •  {error}  (<color={UITheme.HexGold}><b>M / Esc</b></color> cancel)");
+        }
     }
 
     private static void ShowHint(string text) => NetworkUI.ShowModeHint(text);
@@ -219,12 +228,12 @@ public class PCVRRelocator : NetworkBehaviour
 
     private void OnApplicationFocus(bool focused)
     {
-        if (!focused && IsLocalPC && _choosing) StopChoosing();
+        if (!focused && IsLocalPC && _choosing) StopChoosing(playCancelSound: false);
     }
 
     private void OnDisable()
     {
-        StopChoosing();
+        StopChoosing(playCancelSound: false);
         _mouseHeld = false;
         RestoreGrab();
         _toggle?.Disable();
@@ -235,7 +244,7 @@ public class PCVRRelocator : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
-        StopChoosing();
+        StopChoosing(playCancelSound: false);
         _mouseHeld = false;
         RestoreGrab();
         _toggle?.Disable();
