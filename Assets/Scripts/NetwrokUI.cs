@@ -231,6 +231,10 @@ public class NetworkUI : MonoBehaviour
                 await AuthenticationService.Instance.SignInAnonymouslyAsync();
             }
 
+            _servicesReady = true;
+            SetConnectButtonsInteractable(true);
+            SetFooterMessage(string.Empty);
+
         }
         catch (Exception e)
         {
