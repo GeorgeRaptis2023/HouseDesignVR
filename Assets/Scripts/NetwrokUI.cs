@@ -1,26 +1,23 @@
 using System;
 using System.Threading.Tasks;
 using TMPro;
-using Unity.AppUI.TextMateLib;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Relay;
 using Unity.Services.Relay.Models;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using UnityEngine.XR;
-using Unity.XR.CoreUtils;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.UI;
 
 public class NetworkUI : MonoBehaviour
 {
-
-
     [Header("Menu Styling")]
     [SerializeField] private TMP_FontAsset _titleFont;
     [SerializeField] private TMP_FontAsset _uiFont;
@@ -33,7 +30,7 @@ public class NetworkUI : MonoBehaviour
     [Range(0f, 1f)]
     [SerializeField] private float _leftPanelAlpha = 0.90f;
     [SerializeField] private float _dividerAngle = -32f;
-    [SerializeField] private float _dividerXOffset = -170f; 
+    [SerializeField] private float _dividerXOffset = -170f;
     private Texture2D _leftPanelGradientTex;
     private Sprite _leftPanelGradientSprite;
 
@@ -68,14 +65,13 @@ public class NetworkUI : MonoBehaviour
     // Χρώματα κατάστασης & hover κουμπιών
     private static readonly Color StatusConnected = new Color(0.30f, 0.85f, 0.55f, 1f);
     private static readonly Color StatusWaiting = UITheme.StatusWarning;
-
-    private static readonly Color ExitHoverColor = UITheme.Hex(0xD62828, 1.00f); // Flag Red (ή UITheme.FlagRed αν υπάρχει στο UITheme.cs)
+    private static readonly Color ExitHoverColor = UITheme.Hex(0xD62828, 1.00f); // Flag Red
 
     private enum HotkeyMode { Expanded, Collapsed, CatalogueOpen }
 
     private static NetworkUI _instance;
     public static bool IsStartupXrRigActive =>
-    _instance != null && _instance._startupXrRig != null && _instance._startupXrRig.activeSelf;
+        _instance != null && _instance._startupXrRig != null && _instance._startupXrRig.activeSelf;
 
     private Canvas _canvas;
     private RectTransform _canvasRect;
@@ -125,8 +121,10 @@ public class NetworkUI : MonoBehaviour
     // Start Menu Relay Controls
     private TMP_InputField _joinCodeInputField;
     private TextMeshProUGUI _footerLabel;
-    private Button _hostButton;
-    private Button _clientButton;
+    private Button _playButton;
+    private MinimalButtonAnimator _playButtonAnimator;
+    private MinimalButtonAnimator _exitButtonAnimator;
+    private bool _isVrMenuLayout;
 
     private Texture2D _hudRoundedTex;
     private Sprite _hudRoundedSprite;
@@ -142,6 +140,7 @@ public class NetworkUI : MonoBehaviour
     private bool _startupTrackingAligned;
     private Vector3 _startupAnchorCamPos;
     private Vector3 _startupAnchorForward = Vector3.forward;
+    private bool _loggedMissingStartupRig;
 
     private InputAction _toggleHudAction;
     private bool _hudExpanded = true;
@@ -152,8 +151,6 @@ public class NetworkUI : MonoBehaviour
     private bool _servicesReady;
     private bool _isConnecting;
     private string _activeJoinCode = string.Empty;
-
-
 
     private void Awake()
     {
@@ -198,8 +195,6 @@ public class NetworkUI : MonoBehaviour
         if (_hudRoundedTex != null) Destroy(_hudRoundedTex);
         if (_leftPanelGradientSprite != null) Destroy(_leftPanelGradientSprite);
         if (_leftPanelGradientTex != null) Destroy(_leftPanelGradientTex);
-        //_lanDiscovery?.Dispose();
-        //_lanDiscovery = null;
     }
 
     private void OnToggleHud(InputAction.CallbackContext context)
@@ -233,9 +228,11 @@ public class NetworkUI : MonoBehaviour
 
         if (!connected)
         {
+            UpdateDiagonalDividerLive();
+
             if (!_isConnecting)
             {
-                if (_servicesReady && _hostButton != null && !_hostButton.interactable)
+                if (_servicesReady && _playButton != null && !_playButton.interactable)
                 {
                     SetConnectButtonsInteractable(true);
                 }
@@ -310,7 +307,6 @@ public class NetworkUI : MonoBehaviour
             _servicesReady = true;
             SetConnectButtonsInteractable(true);
             SetFooterMessage(string.Empty);
-
         }
         catch (Exception e)
         {
@@ -429,8 +425,7 @@ public class NetworkUI : MonoBehaviour
 
     private void SetConnectButtonsInteractable(bool interactable)
     {
-        if (_hostButton != null) _hostButton.interactable = interactable;
-        if (_clientButton != null) _clientButton.interactable = interactable;
+        if (_playButton != null) _playButton.interactable = interactable;
         if (_joinCodeInputField != null) _joinCodeInputField.interactable = interactable;
     }
 
@@ -438,7 +433,6 @@ public class NetworkUI : MonoBehaviour
     {
         if (_footerLabel != null) _footerLabel.text = message;
     }
-
 
     private void ResolveSceneMainCamera()
     {
@@ -466,8 +460,6 @@ public class NetworkUI : MonoBehaviour
                 return XRSettings.isDeviceActive;
         }
     }
-
-    private bool _loggedMissingStartupRig;
 
     private void TryEnsureStartupXrRig()
     {
@@ -573,7 +565,6 @@ public class NetworkUI : MonoBehaviour
     {
         if (_startupTrackingAligned || _startupXrOrigin == null || _startupXrCamera == null) return;
 
-        // Re-center once when HMD tracking delivers its first non-zero local pose so the rig sits cleanly at camPos.
         if (_startupXrCamera.transform.localPosition.sqrMagnitude > 0.0001f ||
             Quaternion.Angle(Quaternion.identity, _startupXrCamera.transform.localRotation) > 0.5f)
         {
@@ -590,8 +581,6 @@ public class NetworkUI : MonoBehaviour
 
         if (_startupXrRig != null)
         {
-            // Disable camera, audio, pose drivers, and interactors WITHOUT destroying their Transforms
-            // so XRUIInputModule and XRInteractionManager never dereference a destroyed object.
             foreach (var cam in _startupXrRig.GetComponentsInChildren<Camera>(true))
                 cam.enabled = false;
             foreach (var listener in _startupXrRig.GetComponentsInChildren<AudioListener>(true))
@@ -605,8 +594,6 @@ public class NetworkUI : MonoBehaviour
             foreach (var group in _startupXrRig.GetComponentsInChildren<XRInteractionGroup>(true))
                 group.enabled = false;
 
-            // Keep the GameObject hierarchy intact (do NOT call Destroy(_startupXrRig) here;
-            // OnDestroy() on NetworkUI will clean it up when the scene closes).
             _startupXrRig.SetActive(false);
         }
 
@@ -624,7 +611,8 @@ public class NetworkUI : MonoBehaviour
     {
         if (_canvas == null || _canvasRect == null) return;
 
-        if (vrMode && _startupXrCamera != null)
+        bool activeVrMode = vrMode && _startupXrCamera != null;
+        if (activeVrMode)
         {
             _canvas.renderMode = RenderMode.WorldSpace;
             _canvas.worldCamera = _startupXrCamera;
@@ -657,6 +645,8 @@ public class NetworkUI : MonoBehaviour
             _canvasRect.localScale = Vector3.one;
             _canvasRect.localRotation = Quaternion.identity;
         }
+
+        ApplyStartMenuMode(activeVrMode);
     }
 
     private void ConfigurePreviewCameraAppearance(Camera cam)
@@ -989,9 +979,6 @@ public class NetworkUI : MonoBehaviour
         }
     }
 
-
-    
-
     private void BuildUI()
     {
         var root = new GameObject("HouseDesignUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -1068,54 +1055,47 @@ public class NetworkUI : MonoBehaviour
             titleRect.sizeDelta = new Vector2(760f, 96f);
         }
 
-        // --- MINIMAL STACKED BUTTONS + RELAY JOIN CODE ---
+        // --- MINIMAL STACKED BUTTONS (PLAY & EXIT) ---
         float stepY = _menuButtonSize.y + _menuButtonSpacing;
-        float topButtonY = _menuButtonsYOffset + stepY * 1.25f;
+        float playY = _menuButtonsYOffset + stepY * 0.85f;
 
-        _hostButton = CreateMinimalMenuButton(
+        _playButton = CreateMinimalMenuButton(
             _startOverlay.transform,
-            "HostButton",
-            "VR DESIGNER",
-            new Vector2(_menuButtonsLeftMargin, topButtonY),
-            btnNormalText,
-            UITheme.VanillaCustard,
-            UITheme.DeepSpaceBlue,
-            () =>
-            {
-                SoundEffectsManager.PlayUIClick();
-                _ = StartHostWithRelayAsync();
-            });
-
-        float clientY = topButtonY - stepY;
-
-        _clientButton = CreateMinimalMenuButton(
-            _startOverlay.transform,
-            "ClientButton",
-            "PC ARCHITECT",
-            new Vector2(_menuButtonsLeftMargin, clientY),
+            "PlayButton",
+            "PLAY",
+            new Vector2(_menuButtonsLeftMargin, playY),
             btnNormalText,
             UITheme.DeepSpaceBlue,
             UITheme.TextPrimary,
             () =>
             {
-                string code = _joinCodeInputField != null ? _joinCodeInputField.text : string.Empty;
-                if (!string.IsNullOrWhiteSpace(code)) SoundEffectsManager.PlayUIClick();
-                _ = StartClientWithRelayAsync(code);
+                if (_isVrMenuLayout)
+                {
+                    SoundEffectsManager.PlayUIClick();
+                    _ = StartHostWithRelayAsync();
+                }
+                else
+                {
+                    string code = _joinCodeInputField != null ? _joinCodeInputField.text : string.Empty;
+                    if (!string.IsNullOrWhiteSpace(code)) SoundEffectsManager.PlayUIClick();
+                    _ = StartClientWithRelayAsync(code);
+                }
             });
+        _playButtonAnimator = _playButton.GetComponent<MinimalButtonAnimator>();
 
-        // Διακριτικό πεδίο εισαγωγής Relay Join Code ακριβώς κάτω από το PC ARCHITECT
-        float joinInputY = clientY - (_menuButtonSize.y * 0.5f) - 27f;
+        // Πεδίο Relay Join Code (εμφανίζεται μόνο στο PC)
+        float joinInputY = playY - (_menuButtonSize.y * 0.5f) - 27f;
         _joinCodeInputField = CreateJoinCodeInput(
             _startOverlay.transform,
             new Vector2(_menuButtonsLeftMargin, joinInputY),
             new Vector2(_menuButtonSize.x, 42f));
 
-        float exitY = joinInputY - 21f - _menuButtonSpacing - (_menuButtonSize.y * 0.5f) - 6f;
-        CreateMinimalMenuButton(
+        float initialExitY = joinInputY - 21f - _menuButtonSpacing - (_menuButtonSize.y * 0.5f) - 6f;
+        Button exitButton = CreateMinimalMenuButton(
             _startOverlay.transform,
             "ExitButton",
             "EXIT",
-            new Vector2(_menuButtonsLeftMargin, exitY),
+            new Vector2(_menuButtonsLeftMargin, initialExitY),
             btnNormalText,
             ExitHoverColor,
             UITheme.TextPrimary,
@@ -1128,6 +1108,7 @@ public class NetworkUI : MonoBehaviour
                 Application.Quit();
 #endif
             });
+        _exitButtonAnimator = exitButton.GetComponent<MinimalButtonAnimator>();
 
         // Διακριτική ένδειξη κατάστασης Relay κάτω από τα κουμπιά
         Color footerColor = _useDarkLeftPanel
@@ -1146,8 +1127,52 @@ public class NetworkUI : MonoBehaviour
         var footerRect = _footerLabel.rectTransform;
         footerRect.anchorMin = footerRect.anchorMax = new Vector2(0f, 0.5f);
         footerRect.pivot = new Vector2(0f, 0.5f);
-        footerRect.anchoredPosition = new Vector2(_menuButtonsLeftMargin + 18f, exitY - (_menuButtonSize.y * 0.5f) - 24f);
+        footerRect.anchoredPosition = new Vector2(_menuButtonsLeftMargin + 18f, initialExitY - (_menuButtonSize.y * 0.5f) - 24f);
         footerRect.sizeDelta = new Vector2(520f, 24f);
+
+        ApplyStartMenuMode(ShouldUseStartupXrRig());
+    }
+
+    private void ApplyStartMenuMode(bool isVrMode)
+    {
+        _isVrMenuLayout = isVrMode;
+
+        // PLAY χρώμα: Creamy στο VR, Deep Space Blue στο PC
+        if (_playButtonAnimator != null)
+        {
+            if (isVrMode)
+                _playButtonAnimator.SetHoverColors(UITheme.VanillaCustard, UITheme.DeepSpaceBlue);
+            else
+                _playButtonAnimator.SetHoverColors(UITheme.DeepSpaceBlue, UITheme.TextPrimary);
+        }
+
+        // Κρύψε το Relay Join Code input στο VR
+        if (_joinCodeInputField != null)
+        {
+            _joinCodeInputField.gameObject.SetActive(!isVrMode);
+        }
+
+        // Αναπροσαρμογή θέσης EXIT & footer ώστε να μην μένει κενό στο VR
+        float stepY = _menuButtonSize.y + _menuButtonSpacing;
+        float playY = _menuButtonsYOffset + stepY * 0.85f;
+        float joinInputY = playY - (_menuButtonSize.y * 0.5f) - 27f;
+
+        float exitY = isVrMode
+            ? playY - stepY
+            : joinInputY - 21f - _menuButtonSpacing - (_menuButtonSize.y * 0.5f) - 6f;
+
+        if (_exitButtonAnimator != null)
+        {
+            Vector2 centeredExitPos = new Vector2(_menuButtonsLeftMargin + _menuButtonSize.x * 0.5f, exitY);
+            _exitButtonAnimator.SetBasePosition(centeredExitPos);
+        }
+
+        if (_footerLabel != null)
+        {
+            _footerLabel.rectTransform.anchoredPosition = new Vector2(
+                _menuButtonsLeftMargin + 18f,
+                exitY - (_menuButtonSize.y * 0.5f) - 24f);
+        }
     }
 
     private void BuildDiagonalDivider(Transform parent)
@@ -1471,8 +1496,6 @@ public class NetworkUI : MonoBehaviour
         RefreshHotkeyState(immediate: true);
     }
 
-
-
     private GameObject CreatePanel(string name, Transform parent, Color color, bool rounded, bool raycastTarget)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -1560,8 +1583,6 @@ public class NetworkUI : MonoBehaviour
             new Vector4(radius + 1f, radius + 1f, radius + 1f, radius + 1f));
     }
 
-
-
     private sealed class MinimalButtonAnimator : MonoBehaviour,
         IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
     {
@@ -1602,6 +1623,19 @@ public class NetworkUI : MonoBehaviour
             _hoverBg = hoverBg;
             _normalText = normalText;
             _hoverText = hoverText;
+        }
+
+        public void SetHoverColors(Color hoverBg, Color hoverText)
+        {
+            _hoverBg = hoverBg;
+            _hoverText = hoverText;
+            _normalBg = new Color(hoverBg.r, hoverBg.g, hoverBg.b, 0f);
+        }
+
+        public void SetBasePosition(Vector2 basePos)
+        {
+            _basePos = basePos;
+            if (_rect != null) _rect.anchoredPosition = basePos;
         }
 
         private void OnEnable()
@@ -1668,6 +1702,4 @@ public class NetworkUI : MonoBehaviour
             _shadow.effectColor = Color.Lerp(_shadow.effectColor, targetShadowColor, t);
         }
     }
-
-
 }
