@@ -13,10 +13,13 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using UnityEngine.XR;
+using Unity.XR.CoreUtils;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 
 public class NetworkUI : MonoBehaviour
 {
-    #region 1. Inspector & Πεδία
+
 
     [Header("Menu Styling")]
     [SerializeField] private TMP_FontAsset _titleFont;
@@ -51,6 +54,15 @@ public class NetworkUI : MonoBehaviour
     [SerializeField] private float _menuButtonsLeftMargin = 68f;
     [SerializeField] private float _menuButtonsYOffset = -45f;
 
+    public enum StartupMenuMode { AutoXR, ForceStartupXRRig, DesktopOnly }
+
+    [Header("VR Startup Menu")]
+    [SerializeField] private StartupMenuMode _startupMenuMode = StartupMenuMode.AutoXR;
+    [SerializeField] private GameObject _startupXrRigPrefab;
+    [SerializeField] private float _vrMenuDistance = 2.4f;
+    [SerializeField] private float _vrMenuHeightOffset = -0.08f;
+    [SerializeField] private float _vrMenuScale = 0.00145f;
+
     private static readonly Vector3 PreviewTarget = new Vector3(0f, 0.5f, 0f);
 
     // Χρώματα κατάστασης & hover κουμπιών
@@ -62,8 +74,14 @@ public class NetworkUI : MonoBehaviour
     private enum HotkeyMode { Expanded, Collapsed, CatalogueOpen }
 
     private static NetworkUI _instance;
+    public static bool IsStartupXrRigActive => _instance != null && _instance._startupXrRig != null;
 
     private Canvas _canvas;
+    private RectTransform _canvasRect;
+    private CanvasScaler _canvasScaler;
+    private GraphicRaycaster _desktopRaycaster;
+    private TrackedDeviceGraphicRaycaster _xrRaycaster;
+    private RectMask2D _startOverlayMask;
     private GameObject _startOverlay;
     private GameObject _hudRoot;
 
@@ -113,8 +131,16 @@ public class NetworkUI : MonoBehaviour
     private Sprite _hudRoundedSprite;
 
     private Camera _previewCamera;
+    private Camera _sceneMainCamera;
     private bool _previewConfigured;
     private float _previewAngle = -25f;
+
+    private GameObject _startupXrRig;
+    private XROrigin _startupXrOrigin;
+    private Camera _startupXrCamera;
+    private bool _startupTrackingAligned;
+    private Vector3 _startupAnchorCamPos;
+    private Vector3 _startupAnchorForward = Vector3.forward;
 
     private InputAction _toggleHudAction;
     private bool _hudExpanded = true;
@@ -126,14 +152,13 @@ public class NetworkUI : MonoBehaviour
     private bool _isConnecting;
     private string _activeJoinCode = string.Empty;
 
-    #endregion
 
-    #region 2. Unity Lifecycle & Input
 
     private void Awake()
     {
         _instance = this;
         _hudRoundedSprite = CreateRoundedSprite(64, 10, out _hudRoundedTex);
+        ResolveSceneMainCamera();
         BuildUI();
         SetConnectButtonsInteractable(false);
 
@@ -143,6 +168,7 @@ public class NetworkUI : MonoBehaviour
 
     private async void Start()
     {
+        TryEnsureStartupXrRig();
         await InitializeUnityServicesAsync();
     }
 
@@ -166,6 +192,7 @@ public class NetworkUI : MonoBehaviour
         }
         if (_canvas != null) Destroy(_canvas.gameObject);
         if (_vrWorldCodeRoot != null) Destroy(_vrWorldCodeRoot);
+        if (_startupXrRig != null) Destroy(_startupXrRig);
         if (_hudRoundedSprite != null) Destroy(_hudRoundedSprite);
         if (_hudRoundedTex != null) Destroy(_hudRoundedTex);
         if (_leftPanelGradientSprite != null) Destroy(_leftPanelGradientSprite);
@@ -205,11 +232,27 @@ public class NetworkUI : MonoBehaviour
 
         if (!connected)
         {
-            if (!_isConnecting && _servicesReady && _hostButton != null && !_hostButton.interactable)
+            if (!_isConnecting)
             {
-                SetConnectButtonsInteractable(true);
+                if (_servicesReady && _hostButton != null && !_hostButton.interactable)
+                {
+                    SetConnectButtonsInteractable(true);
+                }
+                TryEnsureStartupXrRig();
             }
-            UpdatePreviewCamera();
+
+            if (_startupXrRig != null && _startupXrRig.activeSelf)
+            {
+                UpdateStartupXrTrackingAlignment();
+            }
+            else
+            {
+                UpdatePreviewCamera();
+            }
+        }
+        else if (_startupXrRig != null && _startupXrRig.activeSelf)
+        {
+            TeardownStartupXrRig(restoreSceneCamera: false);
         }
 
         // Το VR HUD δείχνει τον κωδικό lobby και την κατάσταση σύνδεσης του PC
@@ -246,10 +289,6 @@ public class NetworkUI : MonoBehaviour
             }
         }
     }
-
-    #endregion
-
-    #region 3. Unity Relay Networking
 
     private async Task InitializeUnityServicesAsync()
     {
@@ -308,11 +347,14 @@ public class NetworkUI : MonoBehaviour
             GUIUtility.systemCopyBuffer = _activeJoinCode;
             Debug.Log($"[Relay] VR Host started. Join Code (copied to clipboard): {_activeJoinCode}");
 
+            TeardownStartupXrRig(restoreSceneCamera: true);
+
             if (!manager.StartHost())
             {
                 SoundEffectsManager.PlayError();
                 SetFooterMessage("Failed to start Host.");
                 SetConnectButtonsInteractable(true);
+                TryEnsureStartupXrRig();
             }
         }
         catch (Exception e)
@@ -361,11 +403,14 @@ public class NetworkUI : MonoBehaviour
 
             manager.NetworkConfig.ConnectionData = Array.Empty<byte>();
 
+            TeardownStartupXrRig(restoreSceneCamera: true);
+
             if (!manager.StartClient())
             {
                 SoundEffectsManager.PlayError();
                 SetFooterMessage("Failed to start Client.");
                 SetConnectButtonsInteractable(true);
+                TryEnsureStartupXrRig();
             }
         }
         catch (Exception e)
@@ -393,42 +438,239 @@ public class NetworkUI : MonoBehaviour
         if (_footerLabel != null) _footerLabel.text = message;
     }
 
-    #endregion
 
-    #region 4. Preview Camera, Mode Hints & HUD Logic
-
-    private void UpdatePreviewCamera()
+    private void ResolveSceneMainCamera()
     {
-        if (_previewCamera == null)
+        if (_sceneMainCamera != null) return;
+        var mainGo = GameObject.Find("Main Camera");
+        if (mainGo != null && mainGo.GetComponentInParent<PlayerLocalSetup>() == null)
         {
-            var mainGo = GameObject.Find("Main Camera");
-            if (mainGo != null) _previewCamera = mainGo.GetComponent<Camera>();
-            if (_previewCamera == null) _previewCamera = Camera.main;
+            _sceneMainCamera = mainGo.GetComponent<Camera>();
         }
-        if (_previewCamera == null || !_previewCamera.isActiveAndEnabled) return;
-
-        if (!_previewConfigured)
+        if (_sceneMainCamera == null && Camera.main != null && Camera.main.GetComponentInParent<PlayerLocalSetup>() == null)
         {
-            int invisibleLayer = LayerMask.NameToLayer("PCInvisible");
-            if (invisibleLayer >= 0)
+            _sceneMainCamera = Camera.main;
+        }
+    }
+
+    private bool ShouldUseStartupXrRig()
+    {
+        switch (_startupMenuMode)
+        {
+            case StartupMenuMode.ForceStartupXRRig:
+                return true;
+            case StartupMenuMode.DesktopOnly:
+                return false;
+            default:
+                return XRSettings.isDeviceActive;
+        }
+    }
+
+    private bool _loggedMissingStartupRig;
+
+    private void TryEnsureStartupXrRig()
+    {
+        if (_startupXrRig != null || !ShouldUseStartupXrRig()) return;
+
+        if (_startupXrRigPrefab == null)
+        {
+            if (!_loggedMissingStartupRig)
             {
-                _previewCamera.cullingMask &= ~(1 << invisibleLayer);
+                _loggedMissingStartupRig = true;
+                Debug.LogWarning("[NetworkUI] Assign _startupXrRigPrefab to the XR Origin (XR Rig) prefab in the Inspector.");
             }
-            _previewConfigured = true;
+            return;
+        }
+
+        ResolveSceneMainCamera();
+        if (_sceneMainCamera != null)
+        {
+            _sceneMainCamera.gameObject.SetActive(false);
+        }
+
+        ComputePreviewCameraPose(_previewAngle, out Vector3 camPos, out Vector3 lookTarget);
+        Vector3 flatForward = lookTarget - camPos;
+        flatForward.y = 0f;
+        flatForward = flatForward.sqrMagnitude > 0.0001f ? flatForward.normalized : Vector3.forward;
+
+        _startupAnchorCamPos = camPos;
+        _startupAnchorForward = flatForward;
+        _startupTrackingAligned = false;
+
+        _startupXrRig = Instantiate(_startupXrRigPrefab);
+        _startupXrRig.name = "StartupXRRig";
+
+        // Disable locomotion, physics, and Netcode components on the pre-lobby rig
+        var controller = _startupXrRig.GetComponent<CharacterController>();
+        if (controller != null) controller.enabled = false;
+
+        var locomotion = _startupXrRig.transform.Find("Locomotion");
+        if (locomotion != null) locomotion.gameObject.SetActive(false);
+
+        foreach (var netBehaviour in _startupXrRig.GetComponentsInChildren<NetworkBehaviour>(true))
+        {
+            netBehaviour.enabled = false;
+        }
+        foreach (var poseSource in _startupXrRig.GetComponentsInChildren<ThreePointXRBodyPoseSource>(true))
+        {
+            poseSource.enabled = false;
+        }
+        foreach (var questPose in _startupXrRig.GetComponentsInChildren<MetaQuestBodyPoseSource>(true))
+        {
+            questPose.enabled = false;
+        }
+        var netTransform = _startupXrRig.GetComponent<Unity.Netcode.Components.NetworkTransform>();
+        if (netTransform != null) netTransform.enabled = false;
+
+        // Keep both NearFarInteractor (XRI 3.x) and XRRayInteractor enabled so controllers can point & click the UI
+        foreach (var nearFar in _startupXrRig.GetComponentsInChildren<NearFarInteractor>(true))
+        {
+            nearFar.enabled = true;
+        }
+        foreach (var rayInteractor in _startupXrRig.GetComponentsInChildren<XRRayInteractor>(true))
+        {
+            rayInteractor.enabled = true;
+        }
+
+        _startupXrOrigin = _startupXrRig.GetComponent<XROrigin>();
+        var localSetup = _startupXrRig.GetComponent<PlayerLocalSetup>();
+        _startupXrCamera = localSetup != null && localSetup.playerCamera != null
+            ? localSetup.playerCamera
+            : _startupXrRig.GetComponentInChildren<Camera>(true);
+
+        if (_startupXrCamera != null)
+        {
+            ConfigurePreviewCameraAppearance(_startupXrCamera);
+        }
+
+        float eyeOffset = _startupXrOrigin != null ? _startupXrOrigin.CameraYOffset : 1.36144f;
+        _startupXrRig.transform.SetPositionAndRotation(
+            camPos - Vector3.up * eyeOffset,
+            Quaternion.LookRotation(flatForward, Vector3.up));
+
+        if (_startupXrOrigin != null)
+        {
+            _startupXrOrigin.MatchOriginUpCameraForward(Vector3.up, flatForward);
+            _startupXrOrigin.MoveCameraToWorldLocation(camPos);
+        }
+
+        ConfigureMenuCanvasForVR(true);
+    }
+
+    private void UpdateStartupXrTrackingAlignment()
+    {
+        if (_startupTrackingAligned || _startupXrOrigin == null || _startupXrCamera == null) return;
+
+        // Re-center once when HMD tracking delivers its first non-zero local pose so the rig sits cleanly at camPos.
+        if (_startupXrCamera.transform.localPosition.sqrMagnitude > 0.0001f ||
+            Quaternion.Angle(Quaternion.identity, _startupXrCamera.transform.localRotation) > 0.5f)
+        {
+            _startupXrOrigin.MatchOriginUpCameraForward(Vector3.up, _startupAnchorForward);
+            _startupXrOrigin.MoveCameraToWorldLocation(_startupAnchorCamPos);
+            ConfigureMenuCanvasForVR(true);
+            _startupTrackingAligned = true;
+        }
+    }
+
+    private void TeardownStartupXrRig(bool restoreSceneCamera)
+    {
+        ConfigureMenuCanvasForVR(false);
+
+        if (_startupXrRig != null)
+        {
+            // Disable camera, audio, pose drivers, and interactors WITHOUT destroying their Transforms
+            // so XRUIInputModule and XRInteractionManager never dereference a destroyed object.
+            foreach (var cam in _startupXrRig.GetComponentsInChildren<Camera>(true))
+                cam.enabled = false;
+            foreach (var listener in _startupXrRig.GetComponentsInChildren<AudioListener>(true))
+                listener.enabled = false;
+            foreach (var poseDriver in _startupXrRig.GetComponentsInChildren<UnityEngine.InputSystem.XR.TrackedPoseDriver>(true))
+                poseDriver.enabled = false;
+            foreach (var nearFar in _startupXrRig.GetComponentsInChildren<NearFarInteractor>(true))
+                nearFar.enabled = false;
+            foreach (var interactor in _startupXrRig.GetComponentsInChildren<XRBaseInteractor>(true))
+                interactor.enabled = false;
+            foreach (var group in _startupXrRig.GetComponentsInChildren<XRInteractionGroup>(true))
+                group.enabled = false;
+
+            // Keep the GameObject hierarchy intact (do NOT call Destroy(_startupXrRig) here;
+            // OnDestroy() on NetworkUI will clean it up when the scene closes).
+            _startupXrRig.SetActive(false);
+        }
+
+        _startupXrOrigin = null;
+        _startupXrCamera = null;
+        _startupTrackingAligned = false;
+
+        if (restoreSceneCamera && _sceneMainCamera != null)
+        {
+            _sceneMainCamera.gameObject.SetActive(true);
+        }
+    }
+
+    private void ConfigureMenuCanvasForVR(bool vrMode)
+    {
+        if (_canvas == null || _canvasRect == null) return;
+
+        if (vrMode && _startupXrCamera != null)
+        {
+            _canvas.renderMode = RenderMode.WorldSpace;
+            _canvas.worldCamera = _startupXrCamera;
+            if (_canvasScaler != null) _canvasScaler.enabled = false;
+            if (_desktopRaycaster != null) _desktopRaycaster.enabled = false;
+            if (_xrRaycaster != null) _xrRaycaster.enabled = true;
+            if (_startOverlayMask != null) _startOverlayMask.enabled = true;
+
+            _canvasRect.anchorMin = _canvasRect.anchorMax = new Vector2(0.5f, 0.5f);
+            _canvasRect.pivot = new Vector2(0.5f, 0.5f);
+            _canvasRect.sizeDelta = new Vector2(1920f, 1080f);
+            _canvasRect.localScale = Vector3.one * _vrMenuScale;
+
+            Vector3 menuPos = _startupAnchorCamPos
+                + _startupAnchorForward * _vrMenuDistance
+                + Vector3.up * _vrMenuHeightOffset;
+            _canvasRect.SetPositionAndRotation(
+                menuPos,
+                Quaternion.LookRotation(_startupAnchorForward, Vector3.up));
+        }
+        else
+        {
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.worldCamera = null;
+            if (_canvasScaler != null) _canvasScaler.enabled = true;
+            if (_desktopRaycaster != null) _desktopRaycaster.enabled = true;
+            if (_xrRaycaster != null) _xrRaycaster.enabled = false;
+            if (_startOverlayMask != null) _startOverlayMask.enabled = false;
+
+            _canvasRect.localScale = Vector3.one;
+            _canvasRect.localRotation = Quaternion.identity;
+        }
+    }
+
+    private void ConfigurePreviewCameraAppearance(Camera cam)
+    {
+        if (cam == null) return;
+
+        int invisibleLayer = LayerMask.NameToLayer("PCInvisible");
+        if (invisibleLayer >= 0)
+        {
+            cam.cullingMask &= ~(1 << invisibleLayer);
         }
 
         if (_useSkyboxBackground)
         {
-            _previewCamera.clearFlags = CameraClearFlags.Skybox;
+            cam.clearFlags = CameraClearFlags.Skybox;
         }
         else
         {
-            _previewCamera.clearFlags = CameraClearFlags.SolidColor;
-            _previewCamera.backgroundColor = _useThemeBackground ? UITheme.VanillaCustard : _customBackgroundColor;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = _useThemeBackground ? UITheme.VanillaCustard : _customBackgroundColor;
         }
+    }
 
-        _previewAngle += _previewOrbitSpeed * Time.unscaledDeltaTime;
-        float rad = _previewAngle * Mathf.Deg2Rad;
+    private void ComputePreviewCameraPose(float angleDeg, out Vector3 shiftedPos, out Vector3 shiftedTarget)
+    {
+        float rad = angleDeg * Mathf.Deg2Rad;
         Vector3 pos = new Vector3(
             Mathf.Sin(rad) * _previewRadius,
             _previewHeight,
@@ -439,8 +681,36 @@ public class NetworkUI : MonoBehaviour
         toHouseXZ.y = 0f;
         Vector3 camRight = Vector3.Cross(Vector3.up, toHouseXZ.normalized);
 
-        Vector3 shiftedPos = pos - camRight * (_previewHorizontalOffset * 0.45f);
-        Vector3 shiftedTarget = PreviewTarget - camRight * _previewHorizontalOffset;
+        shiftedPos = pos - camRight * (_previewHorizontalOffset * 0.45f);
+        shiftedTarget = PreviewTarget - camRight * _previewHorizontalOffset;
+    }
+
+    private void UpdatePreviewCamera()
+    {
+        if (_previewCamera == null)
+        {
+            ResolveSceneMainCamera();
+            _previewCamera = _sceneMainCamera != null ? _sceneMainCamera : Camera.main;
+        }
+        if (_previewCamera == null || !_previewCamera.isActiveAndEnabled) return;
+
+        if (!_previewConfigured)
+        {
+            ConfigurePreviewCameraAppearance(_previewCamera);
+            _previewConfigured = true;
+        }
+        else if (_useSkyboxBackground)
+        {
+            _previewCamera.clearFlags = CameraClearFlags.Skybox;
+        }
+        else
+        {
+            _previewCamera.clearFlags = CameraClearFlags.SolidColor;
+            _previewCamera.backgroundColor = _useThemeBackground ? UITheme.VanillaCustard : _customBackgroundColor;
+        }
+
+        _previewAngle += _previewOrbitSpeed * Time.unscaledDeltaTime;
+        ComputePreviewCameraPose(_previewAngle, out Vector3 shiftedPos, out Vector3 shiftedTarget);
 
         _previewCamera.transform.position = shiftedPos;
         _previewCamera.transform.LookAt(shiftedTarget, Vector3.up);
@@ -707,21 +977,25 @@ public class NetworkUI : MonoBehaviour
         }
     }
 
-    #endregion
 
-    #region 5. Κατασκευή Start Menu & HUD
+    
 
     private void BuildUI()
     {
         var root = new GameObject("HouseDesignUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         _canvas = root.GetComponent<Canvas>();
+        _canvasRect = root.GetComponent<RectTransform>();
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 120;
 
-        var scaler = root.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
+        _canvasScaler = root.GetComponent<CanvasScaler>();
+        _canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        _canvasScaler.referenceResolution = new Vector2(1920f, 1080f);
+        _canvasScaler.matchWidthOrHeight = 0.5f;
+
+        _desktopRaycaster = root.GetComponent<GraphicRaycaster>();
+        _xrRaycaster = root.AddComponent<TrackedDeviceGraphicRaycaster>();
+        _xrRaycaster.enabled = false;
 
         BuildStartOverlay(root.transform);
         BuildVrHud(root.transform);
@@ -733,6 +1007,8 @@ public class NetworkUI : MonoBehaviour
         _startOverlay = new GameObject("StartOverlay", typeof(RectTransform));
         _startOverlay.transform.SetParent(canvasRoot, false);
         StretchFull(_startOverlay.GetComponent<RectTransform>());
+        _startOverlayMask = _startOverlay.AddComponent<RectMask2D>();
+        _startOverlayMask.enabled = false;
 
         // --- DIAGONAL DIVIDER & DARK LEFT PANEL (πρώτο, πίσω από logo και κουμπιά) ---
         BuildDiagonalDivider(_startOverlay.transform);
@@ -1183,9 +1459,7 @@ public class NetworkUI : MonoBehaviour
         RefreshHotkeyState(immediate: true);
     }
 
-    #endregion
 
-    #region 6. Βοηθητικά UI & Procedural Sprites
 
     private GameObject CreatePanel(string name, Transform parent, Color color, bool rounded, bool raycastTarget)
     {
@@ -1274,9 +1548,7 @@ public class NetworkUI : MonoBehaviour
             new Vector4(radius + 1f, radius + 1f, radius + 1f, radius + 1f));
     }
 
-    #endregion
 
-    #region 7. Button Hover Animator
 
     private sealed class MinimalButtonAnimator : MonoBehaviour,
         IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
@@ -1385,5 +1657,5 @@ public class NetworkUI : MonoBehaviour
         }
     }
 
-    #endregion
+
 }
