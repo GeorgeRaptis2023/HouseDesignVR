@@ -3572,11 +3572,14 @@ MonoBehaviour:
   _menuButtonSpacing: 14
   _menuButtonsLeftMargin: 68
   _menuButtonsYOffset: -45
-  _startupMenuMode: 0
+  _startupMenuMode: 1
   _startupXrRigPrefab: {fileID: 1125305931981537070, guid: 8ec1e8289515af7488e5ec995ebd976e, type: 3}
   _vrMenuDistance: 2.4
   _vrMenuHeightOffset: -0.08
   _vrMenuScale: 0.00145
+  _enableLanCodeDiscovery: 1
+  _lanDiscoveryPort: 47777
+  _lanBroadcastInterval: 1
 --- !u!114 &2091898069
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3590,6 +3593,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpawnWalls
   _wallPaintMaterial: {fileID: 2100000, guid: 0736a8d898723b54ca98a2134b79e470, type: 2}
+  _entranceDoorPrefab: {fileID: 1621344227884394, guid: cbadd0ff450ed6f4d8d7f4224f6d0414, type: 3}
+  _interiorDoorPrefab: {fileID: 1949671195395142, guid: 35ca5007b9b280f4f93ae97058146c54, type: 3}
+  _windowPrefab: {fileID: 0}
+  _interiorDoorOpenAngle: 95
 --- !u!114 &2091898070
 MonoBehaviour:
   m_ObjectHideFlags: 0
