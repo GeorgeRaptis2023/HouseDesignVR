@@ -60,6 +60,11 @@ public class NetworkUI : MonoBehaviour
     [SerializeField] private float _vrMenuHeightOffset = -0.08f;
     [SerializeField] private float _vrMenuScale = 0.00145f;
 
+    [Header("LAN Join Code Discovery (UDP)")]
+    [SerializeField] private bool _enableLanCodeDiscovery = true;
+    [SerializeField] private int _lanDiscoveryPort = LanJoinCodeProtocol.DefaultPort;
+    [SerializeField] private float _lanBroadcastInterval = 1.0f;
+
     private static readonly Vector3 PreviewTarget = new Vector3(0f, 0.5f, 0f);
 
     // Χρώματα κατάστασης & hover κουμπιών
@@ -152,6 +157,13 @@ public class NetworkUI : MonoBehaviour
     private bool _isConnecting;
     private string _activeJoinCode = string.Empty;
 
+    private LanJoinCodeBroadcaster _lanBroadcaster;
+    private LanJoinCodeListener _lanListener;
+    private float _nextLanBroadcastTime;
+    private bool _lanBroadcastWasActive;
+    private bool _lanBroadcasterFailed;
+    private bool _lanListenerFailed;
+
     private void Awake()
     {
         _instance = this;
@@ -178,10 +190,12 @@ public class NetworkUI : MonoBehaviour
     private void OnDisable()
     {
         _toggleHudAction?.Disable();
+        StopLanDiscovery();
     }
 
     private void OnDestroy()
     {
+        StopLanDiscovery();
         if (_instance == this) _instance = null;
         if (_toggleHudAction != null)
         {
@@ -286,6 +300,126 @@ public class NetworkUI : MonoBehaviour
                 UpdateHudAnimations();
             }
         }
+
+        UpdateLanCodeDiscovery(manager, connected, showVrHud);
+    }
+
+    private static bool IsPcClientConnected(NetworkManager manager)
+    {
+        return manager != null &&
+               manager.ConnectedClientsList != null &&
+               manager.ConnectedClientsList.Count > 1;
+    }
+
+    private void UpdateLanCodeDiscovery(NetworkManager manager, bool connected, bool showVrHud)
+    {
+        if (!_enableLanCodeDiscovery)
+        {
+            StopLanDiscovery();
+            return;
+        }
+
+        // VR Host: broadcast active Relay Join Code while waiting for the PC client
+        bool shouldBroadcast = showVrHud &&
+                               !string.IsNullOrEmpty(_activeJoinCode) &&
+                               !IsPcClientConnected(manager);
+        if (shouldBroadcast)
+        {
+            if (_lanBroadcaster == null && !_lanBroadcasterFailed)
+            {
+                try
+                {
+                    _lanBroadcaster = new LanJoinCodeBroadcaster(_lanDiscoveryPort);
+                }
+                catch (Exception e)
+                {
+                    _lanBroadcasterFailed = true;
+                    Debug.LogWarning($"[LAN Discovery] Failed to start UDP broadcaster on port {_lanDiscoveryPort}: {e.Message}");
+                }
+            }
+
+            if (_lanBroadcaster != null)
+            {
+                if (!_lanBroadcastWasActive)
+                {
+                    _lanBroadcastWasActive = true;
+                    _nextLanBroadcastTime = 0f;
+                }
+
+                if (Time.unscaledTime >= _nextLanBroadcastTime)
+                {
+                    _lanBroadcaster.Broadcast(_activeJoinCode);
+                    _nextLanBroadcastTime = Time.unscaledTime + Mathf.Max(0.25f, _lanBroadcastInterval);
+                }
+            }
+        }
+        else
+        {
+            _lanBroadcastWasActive = false;
+            if (!showVrHud)
+            {
+                DisposeLanBroadcaster();
+            }
+        }
+
+        // PC Start Menu: listen for local UDP join code and silently fill once when empty
+        bool shouldListen = !connected && !_isVrMenuLayout;
+        if (shouldListen)
+        {
+            if (_lanListener == null && !_lanListenerFailed)
+            {
+                try
+                {
+                    _lanListener = new LanJoinCodeListener(_lanDiscoveryPort);
+                }
+                catch (Exception e)
+                {
+                    _lanListenerFailed = true;
+                    Debug.LogWarning($"[LAN Discovery] Failed to start UDP listener on port {_lanDiscoveryPort}: {e.Message}");
+                }
+            }
+
+            if (_lanListener != null &&
+                _lanListener.TryReceiveLatestCode(out string discoveredCode) &&
+                _joinCodeInputField != null &&
+                string.IsNullOrWhiteSpace(_joinCodeInputField.text) &&
+                !_joinCodeInputField.isFocused)
+            {
+                _joinCodeInputField.SetTextWithoutNotify(discoveredCode);
+            }
+        }
+        else
+        {
+            DisposeLanListener();
+        }
+    }
+
+    private void DisposeLanBroadcaster()
+    {
+        if (_lanBroadcaster != null)
+        {
+            _lanBroadcaster.Dispose();
+            _lanBroadcaster = null;
+        }
+        _lanBroadcastWasActive = false;
+        _lanBroadcasterFailed = false;
+        _nextLanBroadcastTime = 0f;
+    }
+
+    private void DisposeLanListener()
+    {
+        if (_lanListener != null)
+        {
+            _lanListener.Dispose();
+            _lanListener = null;
+        }
+        _lanListenerFailed = false;
+    }
+
+    private void StopLanDiscovery()
+    {
+        DisposeLanBroadcaster();
+        DisposeLanListener();
     }
 
     private async Task InitializeUnityServicesAsync()
