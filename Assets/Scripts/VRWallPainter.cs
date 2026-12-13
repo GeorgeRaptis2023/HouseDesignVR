@@ -40,13 +40,13 @@ public class VRWallPainter : Unity.Netcode.NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         if (_paletteRoot != null) _paletteRoot.SetActive(false);
-        bool localVR = IsOwner && OwnerClientId != Unity.Netcode.NetworkManager.ServerClientId;
+        bool localVR = IsOwner && OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId;
         if (localVR) Subscribe();
     }
 
     private void OnEnable()
     {
-        if (IsSpawned && IsOwner && OwnerClientId != Unity.Netcode.NetworkManager.ServerClientId) Subscribe();
+        if (IsSpawned && IsOwner && OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId) Subscribe();
     }
 
     private void Subscribe()
@@ -78,7 +78,7 @@ public class VRWallPainter : Unity.Netcode.NetworkBehaviour
 
     public void TogglePalette()
     {
-        if (!IsSpawned || !IsOwner || OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId || _paletteRoot == null) return;
+        if (!IsSpawned || !IsOwner || OwnerClientId != Unity.Netcode.NetworkManager.ServerClientId || _paletteRoot == null) return;
         _pendingFrame = -1;
         _paletteRoot.SetActive(!_paletteRoot.activeSelf);
     }
@@ -123,7 +123,7 @@ public class VRWallPainter : Unity.Netcode.NetworkBehaviour
 
     private void LateUpdate()
     {
-        if (!IsSpawned || !IsOwner || OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId) return;
+        if (!IsSpawned || !IsOwner || OwnerClientId != Unity.Netcode.NetworkManager.ServerClientId) return;
         _targetWall = null;
         _targetFurniture = null;
         var state = NetworkWallPaintState.Instance;
@@ -158,7 +158,7 @@ public class VRWallPainter : Unity.Netcode.NetworkBehaviour
     [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Server, RequireOwnership = true)]
     private void PaintFaceRpc(int wallId, int face, Color color, Vector3 origin, Vector3 direction, Unity.Netcode.RpcParams rpcParams = default)
     {
-        if (rpcParams.Receive.SenderClientId != OwnerClientId || OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId || !NetworkObject.IsPlayerObject) return;
+        if (rpcParams.Receive.SenderClientId != OwnerClientId || OwnerClientId != Unity.Netcode.NetworkManager.ServerClientId || !NetworkObject.IsPlayerObject) return;
         if (!NetworkWallPaintState.IsFinite(origin) || Vector3.Distance(origin, transform.position) > _trackingOriginTolerance) return;
         double now = Time.unscaledTimeAsDouble;
         if (now < _nextAllowedServerPaint) return;

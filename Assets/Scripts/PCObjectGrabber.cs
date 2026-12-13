@@ -30,7 +30,7 @@ public class PCObjectGrabber : Unity.Netcode.NetworkBehaviour
         _rayMask = invisibleLayer >= 0 ? ~(1 << invisibleLayer) : ~0;
     }
 
-    private bool IsLocalPC => IsSpawned && IsOwner && OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId;
+    private bool IsLocalPC => IsSpawned && IsOwner && OwnerClientId != Unity.Netcode.NetworkManager.ServerClientId;
 
     public override void OnNetworkSpawn()
     {

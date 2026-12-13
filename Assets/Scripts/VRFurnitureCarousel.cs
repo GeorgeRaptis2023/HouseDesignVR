@@ -29,7 +29,7 @@ public class VRFurnitureCarousel : Unity.Netcode.NetworkBehaviour
     private uint _batch,_nonce,_lastServerNonce;
     private string _chosen;
     private float _radius;
-    private bool LocalVR=>IsSpawned && IsOwner && OwnerClientId!=Unity.Netcode.NetworkManager.ServerClientId;
+    private bool LocalVR=>IsSpawned && IsOwner && OwnerClientId==Unity.Netcode.NetworkManager.ServerClientId;
 
     private void Awake()
     {
@@ -156,7 +156,7 @@ public class VRFurnitureCarousel : Unity.Netcode.NetworkBehaviour
     [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Server,RequireOwnership=true)]
     private void SpawnFurnitureRpc(Unity.Collections.FixedString64Bytes id,uint batch,Unity.Collections.FixedString64Bytes version,uint nonce,Vector3 origin,Vector3 direction,float yaw,Unity.Netcode.RpcParams rpc=default)
     {
-        if(rpc.Receive.SenderClientId!=OwnerClientId || OwnerClientId==Unity.Netcode.NetworkManager.ServerClientId || !NetworkObject.IsPlayerObject)return;
+        if(rpc.Receive.SenderClientId!=OwnerClientId || OwnerClientId!=Unity.Netcode.NetworkManager.ServerClientId || !NetworkObject.IsPlayerObject)return;
         if(nonce<=_lastServerNonce){ReplyRpc(nonce,false,new Unity.Collections.FixedString128Bytes("Duplicate request."));return;}_lastServerNonce=nonce;
         var state=FurniturePaletteState.Instance;
         if(state==null){ReplyRpc(nonce,false,new Unity.Collections.FixedString128Bytes("PC palette unavailable."));return;}

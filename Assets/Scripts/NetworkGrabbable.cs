@@ -26,7 +26,9 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
     private UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor _requestInteractor;
     private bool _requestPending;
     private bool _pcHolding;
+    private bool _pcRequestPending;
     private double _requestedAt;
+    private double _pcRequestedAt;
     private double _nextSendTime;
     private Vector3 _vrOffset;
     private Quaternion _vrRotationOffset;
@@ -46,7 +48,7 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
     public bool IsHeld => _holders != null && _holders.Count > 0;
     public int HolderCount => _holders == null ? 0 : _holders.Count;
     public bool IsLocallyHeld => IsSpawned && _holders.Contains(NetworkManager.LocalClientId);
-    public bool IsPCHolding => _pcHolding && IsLocallyHeld;
+    public bool IsPCHolding => _pcHolding && (IsLocallyHeld || _pcRequestPending);
 
     private void Awake()
     {
@@ -92,7 +94,7 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
     public bool Process(UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor interactor,
         UnityEngine.XR.Interaction.Toolkit.Interactables.IXRSelectInteractable interactable)
     {
-        if (!IsSpawned || NetworkManager.LocalClientId == Unity.Netcode.NetworkManager.ServerClientId) return false;
+        if (!IsSpawned || NetworkManager.LocalClientId != Unity.Netcode.NetworkManager.ServerClientId) return false;
         if (FurnitureEditSession.Instance != null && FurnitureEditSession.Instance.SelectedObject == gameObject) return false;
         var component = interactor as Component;
         if (component == null) return false;
@@ -144,6 +146,15 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
             _requestInteractor = null;
             ReleaseGrabRpc();
         }
+        if (_pcRequestPending)
+        {
+            if (IsLocallyHeld) _pcRequestPending = false;
+            else if (Time.unscaledTimeAsDouble - _pcRequestedAt > _requestTimeout)
+            {
+                _pcRequestPending = false;
+                _pcHolding = false;
+            }
+        }
         if (IsLocallyHeld && !_pcHolding && !_grab.isSelected && !_requestPending) ReleaseGrabRpc();
     }
 
@@ -186,25 +197,27 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
 
     public bool TryBeginPCGrab(Ray ray)
     {
-        if (!IsSpawned || !IsHost || _pcHolding) return false;
-        RequestGrabRpc(true, ray.origin, ray.direction);
-        if (!IsLocallyHeld) return false;
+        if (!IsSpawned || IsServer || _pcHolding || _pcRequestPending) return false;
         _pcHolding = true;
+        _pcRequestPending = true;
+        _pcRequestedAt = Time.unscaledTimeAsDouble;
         _nextSendTime = 0;
+        RequestGrabRpc(true, ray.origin, ray.direction);
         return true;
     }
 
     public void MovePCGrab(Vector3 position)
     {
-        if (!IsPCHolding || Time.unscaledTimeAsDouble < _nextSendTime) return;
+        if (!IsSpawned || !_pcHolding || !IsLocallyHeld || Time.unscaledTimeAsDouble < _nextSendTime) return;
         _nextSendTime = Time.unscaledTimeAsDouble + _targetSendInterval;
         UpdateTargetRpc(position, transform.rotation);
     }
 
     public void EndPCGrab()
     {
-        if (!_pcHolding) return;
+        if (!_pcHolding && !_pcRequestPending) return;
         _pcHolding = false;
+        _pcRequestPending = false;
         if (IsSpawned) ReleaseGrabRpc();
     }
 
@@ -212,22 +225,50 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
     private void RequestGrabRpc(bool pc, Vector3 origin, Vector3 direction, Unity.Netcode.RpcParams rpcParams = default)
     {
         ulong sender = rpcParams.Receive.SenderClientId;
-        if (FurnitureEditSession.Instance != null && FurnitureEditSession.Instance.SelectedObject == gameObject) return;
-        if (_targets.ContainsKey(sender) || !NetworkManager.ConnectedClients.TryGetValue(sender, out var client) || client.PlayerObject == null) return;
-        if (pc != (sender == Unity.Netcode.NetworkManager.ServerClientId) || !IsFinite(origin) || !IsFinite(direction)) return;
-        if (Vector3.Distance(origin, client.PlayerObject.transform.position) > _trackingOriginTolerance) return;
+        if (FurnitureEditSession.Instance != null && FurnitureEditSession.Instance.SelectedObject == gameObject)
+        {
+            if (pc) RejectPCGrabRpc(sender);
+            return;
+        }
+        if (_targets.ContainsKey(sender) || !NetworkManager.ConnectedClients.TryGetValue(sender, out var client) || client.PlayerObject == null)
+        {
+            if (pc) RejectPCGrabRpc(sender);
+            return;
+        }
+        if (pc != (sender != Unity.Netcode.NetworkManager.ServerClientId) || !IsFinite(origin) || !IsFinite(direction))
+        {
+            if (pc) RejectPCGrabRpc(sender);
+            return;
+        }
+        if (Vector3.Distance(origin, client.PlayerObject.transform.position) > _trackingOriginTolerance)
+        {
+            if (pc) RejectPCGrabRpc(sender);
+            return;
+        }
         if (pc)
         {
             int invisibleLayer = LayerMask.NameToLayer("PCInvisible");
             int mask = invisibleLayer >= 0 ? ~(1 << invisibleLayer) : ~0;
             if (!Physics.Raycast(origin, direction, out var hit, _pcGrabDistance, mask, QueryTriggerInteraction.Ignore) ||
-                hit.collider.GetComponentInParent<NetworkGrabbable>() != this) return;
+                hit.collider.GetComponentInParent<NetworkGrabbable>() != this)
+            {
+                RejectPCGrabRpc(sender);
+                return;
+            }
         }
         else if (Vector3.Distance(origin, transform.position) > _vrGrabDistance) return;
         _targets.Add(sender, new GrabTarget { Position = _body.position, Rotation = _body.rotation, UpdatedAt = Time.unscaledTimeAsDouble });
         _holders.Add(sender);
         _body.useGravity = false;
         _body.WakeUp();
+    }
+
+    [Unity.Netcode.Rpc(Unity.Netcode.SendTo.ClientsAndHost)]
+    private void RejectPCGrabRpc(ulong targetClientId)
+    {
+        if (NetworkManager == null || NetworkManager.LocalClientId != targetClientId) return;
+        _pcHolding = false;
+        _pcRequestPending = false;
     }
 
     [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Server, RequireOwnership = false)]
@@ -237,7 +278,7 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
         if (!_targets.ContainsKey(sender) || !IsFinite(position) || !IsFinite(new Vector3(rotation.x, rotation.y, rotation.z)) ||
             float.IsNaN(rotation.w) || float.IsInfinity(rotation.w)) return;
         if (!NetworkManager.ConnectedClients.TryGetValue(sender, out var client) || client.PlayerObject == null) return;
-        float reach = sender == Unity.Netcode.NetworkManager.ServerClientId ? _pcGrabDistance : _vrGrabDistance + _trackingOriginTolerance;
+        float reach = sender != Unity.Netcode.NetworkManager.ServerClientId ? _pcGrabDistance : _vrGrabDistance + _trackingOriginTolerance;
         if (Vector3.Distance(position, client.PlayerObject.transform.position) > reach) return;
         if (rotation.x * rotation.x + rotation.y * rotation.y + rotation.z * rotation.z + rotation.w * rotation.w < 0.001f) return;
         _targets[sender] = new GrabTarget { Position = position, Rotation = rotation.normalized, UpdatedAt = Time.unscaledTimeAsDouble };
@@ -278,6 +319,7 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
         _requestPending = false;
         _requestInteractor = null;
         _pcHolding = false;
+        _pcRequestPending = false;
         _body.useGravity = _originalGravity;
     }
 

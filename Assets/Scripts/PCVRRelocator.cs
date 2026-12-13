@@ -74,7 +74,7 @@ public class PCVRRelocator : NetworkBehaviour
 
     public static bool PCPlacementActive { get; private set; }
     private bool IsCarrying => _carryMode != CarryMode.None;
-    private bool IsLocalPC => IsSpawned && IsOwner && IsHost && OwnerClientId == NetworkManager.ServerClientId;
+    private bool IsLocalPC => IsSpawned && IsOwner && OwnerClientId != NetworkManager.ServerClientId;
 
     #endregion
 
@@ -456,21 +456,23 @@ public class PCVRRelocator : NetworkBehaviour
     {
         if (NetworkManager == null) return null;
 
-        VRHostTeleport target = null;
-        ulong firstId = ulong.MaxValue;
-        foreach (var client in NetworkManager.ConnectedClientsList)
+        if (VRHostTeleport.Instance != null &&
+            VRHostTeleport.Instance.IsSpawned &&
+            VRHostTeleport.Instance.OwnerClientId == NetworkManager.ServerClientId)
         {
-            if (client.ClientId == NetworkManager.ServerClientId || client.PlayerObject == null || client.ClientId >= firstId)
-                continue;
+            return VRHostTeleport.Instance;
+        }
 
-            var receiver = client.PlayerObject.GetComponent<VRHostTeleport>();
-            if (receiver != null)
+        if (NetworkManager.SpawnManager != null)
+        {
+            foreach (var netObj in NetworkManager.SpawnManager.SpawnedObjectsList)
             {
-                target = receiver;
-                firstId = client.ClientId;
+                if (netObj == null || netObj.OwnerClientId != NetworkManager.ServerClientId) continue;
+                var receiver = netObj.GetComponent<VRHostTeleport>();
+                if (receiver != null) return receiver;
             }
         }
-        return target;
+        return null;
     }
 
     private bool IsRayHittingVRAvatar(Ray ray, VRHostTeleport vr)

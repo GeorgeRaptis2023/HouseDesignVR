@@ -104,7 +104,7 @@ public class PCFurnitureMenu : NetworkBehaviour
     private float _scrollVelocity;
 
     public static bool IsOpen { get; private set; }
-    private bool LocalPC => IsSpawned && IsOwner && IsHost;
+    private bool LocalPC => IsSpawned && IsOwner && OwnerClientId != Unity.Netcode.NetworkManager.ServerClientId;
 
     #endregion
 

@@ -126,7 +126,9 @@ public class VRHostTeleport : NetworkBehaviour
         }
     }
 
-    private bool IsLocalVR => IsSpawned && IsOwner && OwnerClientId != NetworkManager.ServerClientId;
+    public static VRHostTeleport Instance { get; private set; }
+
+    private bool IsLocalVR => IsSpawned && IsOwner && OwnerClientId == NetworkManager.ServerClientId;
 
     private void Awake()
     {
@@ -143,6 +145,10 @@ public class VRHostTeleport : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        if (OwnerClientId == NetworkManager.ServerClientId)
+        {
+            Instance = this;
+        }
         ResolveTrackedTransforms();
         _pickupConsentActive.OnValueChanged += OnConsentChanged;
 
@@ -172,6 +178,7 @@ public class VRHostTeleport : NetworkBehaviour
 
     public override void OnNetworkDespawn()
     {
+        if (Instance == this) Instance = null;
         _pickupConsentActive.OnValueChanged -= OnConsentChanged;
         _toggleConsentAction?.Disable();
         StopBlinkRoutine();
@@ -181,6 +188,7 @@ public class VRHostTeleport : NetworkBehaviour
 
     public override void OnDestroy()
     {
+        if (Instance == this) Instance = null;
         _toggleConsentAction?.Dispose();
         CleanupVisuals();
         CleanupBlinkOverlay();
@@ -318,9 +326,30 @@ public class VRHostTeleport : NetworkBehaviour
 
     public void SetCarryPreviewFromHost(bool active, Vector3 floorPoint, bool isValid)
     {
-        if (!IsSpawned || !IsServer || OwnerClientId == NetworkManager.ServerClientId)
+        if (!IsSpawned || OwnerClientId != NetworkManager.ServerClientId)
             return;
 
+        if (IsServer)
+        {
+            ApplyCarryPreviewOnServer(active, floorPoint, isValid);
+        }
+        else
+        {
+            SetCarryPreviewFromPCRpc(active, floorPoint, isValid);
+        }
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    private void SetCarryPreviewFromPCRpc(bool active, Vector3 floorPoint, bool isValid, RpcParams rpcParams = default)
+    {
+        if (!IsSpawned || !IsServer || rpcParams.Receive.SenderClientId == NetworkManager.ServerClientId)
+            return;
+
+        ApplyCarryPreviewOnServer(active, floorPoint, isValid);
+    }
+
+    private void ApplyCarryPreviewOnServer(bool active, Vector3 floorPoint, bool isValid)
+    {
         if (active && !_pickupConsentActive.Value)
             active = false;
 
@@ -342,7 +371,7 @@ public class VRHostTeleport : NetworkBehaviour
     public bool RequestFromHost(Vector3 destination, out string error)
     {
         error = "";
-        if (!IsSpawned || !IsServer || OwnerClientId == NetworkManager.ServerClientId)
+        if (!IsSpawned || OwnerClientId != NetworkManager.ServerClientId)
         {
             error = "A connected VR player is required.";
             return false;
@@ -360,12 +389,37 @@ public class VRHostTeleport : NetworkBehaviour
             return false;
         }
 
+        if (IsServer)
+        {
+            BeginServerTeleport(destination);
+        }
+        else
+        {
+            RequestTeleportFromPCRpc(destination);
+        }
+        return true;
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    private void RequestTeleportFromPCRpc(Vector3 destination, RpcParams rpcParams = default)
+    {
+        if (!IsSpawned || !IsServer || rpcParams.Receive.SenderClientId == NetworkManager.ServerClientId)
+            return;
+        if (!_pickupConsentActive.Value)
+            return;
+        if (!NetworkWallPaintState.IsFinite(destination) || !CanOccupy(destination, _defaultHeight))
+            return;
+
+        BeginServerTeleport(destination);
+    }
+
+    private void BeginServerTeleport(Vector3 destination)
+    {
         _isBeingCarried.Value = false;
         _pendingDestination = destination;
         _requestId++;
         _deadline = Time.unscaledTimeAsDouble + _requestTimeout;
         PrepareOwnerRpc(destination, _requestId);
-        return true;
     }
 
     public static Vector3 CalculateRootDestination(Vector3 floorPoint, Vector3 rootPosition, Vector3 cameraPosition)
@@ -484,6 +538,13 @@ public class VRHostTeleport : NetworkBehaviour
             SoundEffectsManager.PlayVRTeleport(rootPosition);
 
         ApplyOwnerRpc(rootPosition, requestId);
+        PlayRemoteTeleportAudioRpc(rootPosition);
+    }
+
+    [Rpc(SendTo.NotOwner)]
+    private void PlayRemoteTeleportAudioRpc(Vector3 rootPosition)
+    {
+        SoundEffectsManager.PlayVRTeleport(rootPosition);
     }
 
     [Rpc(SendTo.Owner)]

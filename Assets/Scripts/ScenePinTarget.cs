@@ -48,7 +48,7 @@ public class ScenePinTarget : MonoBehaviour
     public uint PinId => _record.PinId;
     public SharedScenePins.PinRecord Record => _record;
     public bool HasPrefabs => _record.HasPrefabs;
-    public bool IsPCAuthor => _record.Author == NetworkManager.ServerClientId;
+    public bool IsPCAuthor => _record.Author != NetworkManager.ServerClientId;
     public bool IsSelectedByPC => _isSelectedByPC;
 
     public void Initialize(SharedScenePins.PinRecord record, TMP_FontAsset font)

@@ -13,8 +13,8 @@ public class SimulatorRoleVisibility : MonoBehaviour
     private void LateUpdate()
     {
         var manager = Unity.Netcode.NetworkManager.Singleton;
-        bool isVrClient = manager != null && manager.IsConnectedClient && !manager.IsServer;
-        SetVisible(isVrClient);
+        bool isVrHost = manager != null && manager.IsHost && manager.IsListening;
+        SetVisible(isVrHost);
     }
 
     private void SetVisible(bool visible)

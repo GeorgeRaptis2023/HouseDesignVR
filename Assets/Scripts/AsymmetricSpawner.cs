@@ -18,9 +18,9 @@ public class AsymmetricSpawner : MonoBehaviour
         response.Approved = true;
         response.CreatePlayerObject = true;
 
-        // 2. ClientNetworkId 0 is strictly the Server/Host in NGO.
-        bool isHostPC = request.ClientNetworkId == NetworkManager.ServerClientId;
-        GameObject prefabToUse = isHostPC ? pcPlayerPrefab : vrPlayerPrefab;
+        // 2. ClientNetworkId 0 is strictly the Server/Host (VR) in NGO.
+        bool isHostVR = request.ClientNetworkId == NetworkManager.ServerClientId;
+        GameObject prefabToUse = isHostVR ? vrPlayerPrefab : pcPlayerPrefab;
 
         // 3. Pass the prefab's exact hash to NGO so it handles the spawning
         if (prefabToUse != null)
@@ -28,8 +28,8 @@ public class AsymmetricSpawner : MonoBehaviour
             response.PlayerPrefabHash = prefabToUse.GetComponent<NetworkObject>().PrefabIdHash;
         }
 
-        // 4. Use the PC prefab's configured hovering position; preserve the VR spawn.
-        response.Position = isHostPC && pcPlayerPrefab != null
+        // 4. Use the PC prefab's configured hovering position for the PC client; preserve the VR host spawn.
+        response.Position = !isHostVR && pcPlayerPrefab != null
             ? pcPlayerPrefab.transform.position
             : new Vector3(2f, 0f, 0f);
         response.Rotation = Quaternion.identity;

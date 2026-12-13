@@ -84,7 +84,7 @@ public class PCKeyboardOrbit : Unity.Netcode.NetworkBehaviour
     private readonly RaycastHit[] _raycastHits = new RaycastHit[32];
     private bool _isInitialized;
 
-    private bool IsLocalPC => IsSpawned && IsOwner && OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId;
+    private bool IsLocalPC => IsSpawned && IsOwner && OwnerClientId != Unity.Netcode.NetworkManager.ServerClientId;
 
     private void OnValidate()
     {

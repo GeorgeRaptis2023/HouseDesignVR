@@ -31,7 +31,7 @@ public class ScenePinTool : NetworkBehaviour
     private GameObject _preview;
     private int _pcMask;
 
-    private bool IsPC => OwnerClientId == NetworkManager.ServerClientId;
+    private bool IsPC => OwnerClientId != NetworkManager.ServerClientId;
     public bool IsPlacing { get; private set; }
     public static bool PCPlacementActive { get; private set; }
 

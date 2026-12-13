@@ -81,12 +81,13 @@ public class PCSceneNoteTool : NetworkBehaviour
     private bool _previousCursorVisible;
     private int _compositionLength;
     private double _nextSubmitTime;
+    private double _nextServerSubmitTime;
     private int _placementMask;
 
     public ToolMode Mode { get; private set; }
     public static bool PCPlacementActive { get; private set; }
     public int NoteCount => _notes == null ? 0 : _notes.Count;
-    private bool IsLocalPC => IsSpawned && IsOwner && OwnerClientId == NetworkManager.ServerClientId;
+    private bool IsLocalPC => IsSpawned && IsOwner && OwnerClientId != NetworkManager.ServerClientId;
 
     #endregion
 
@@ -421,8 +422,8 @@ public class PCSceneNoteTool : NetworkBehaviour
 
     private bool TryCommitNote(Vector3 position, Vector3 normal, string text, out string error)
     {
-        error = "Only the connected PC host can publish notes.";
-        if (!IsLocalPC || !IsServer) return false;
+        error = "Only the connected PC client can publish notes.";
+        if (!IsLocalPC) return false;
         if (!TryValidateText(text, out string clean, out error)) return false;
 
         if (!NetworkWallPaintState.IsFinite(position) || !NetworkWallPaintState.IsFinite(normal) ||
@@ -445,16 +446,42 @@ public class PCSceneNoteTool : NetworkBehaviour
             return false;
         }
 
+        _nextSubmitTime = Time.unscaledTimeAsDouble + _submitInterval;
+        if (IsServer)
+        {
+            _notes.Add(new NoteRecord
+            {
+                Position = position,
+                Normal = normal.normalized,
+                Text = new FixedString512Bytes(clean)
+            });
+        }
+        else
+        {
+            CommitNoteRpc(position, normal.normalized, new FixedString512Bytes(clean));
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+    private void CommitNoteRpc(Vector3 position, Vector3 normal, FixedString512Bytes text, RpcParams rpc = default)
+    {
+        if (!IsSpawned || !IsServer) return;
+        if (rpc.Receive.SenderClientId != OwnerClientId || OwnerClientId == NetworkManager.ServerClientId) return;
+        if (!TryValidateText(text.ToString(), out string clean, out _)) return;
+        if (!NetworkWallPaintState.IsFinite(position) || !NetworkWallPaintState.IsFinite(normal) ||
+            normal.sqrMagnitude < 0.9f || normal.sqrMagnitude > 1.1f) return;
+        if (_notes.Count >= MaxNotes || Time.unscaledTimeAsDouble < _nextServerSubmitTime) return;
+
+        _nextServerSubmitTime = Time.unscaledTimeAsDouble + _submitInterval;
         _notes.Add(new NoteRecord
         {
             Position = position,
             Normal = normal.normalized,
             Text = new FixedString512Bytes(clean)
         });
-
-        _nextSubmitTime = Time.unscaledTimeAsDouble + _submitInterval;
-        error = string.Empty;
-        return true;
     }
 
     private void OnNotesChanged(NetworkListEvent<NoteRecord> change)

@@ -38,8 +38,8 @@ public class NetworkLightSource : Unity.Netcode.NetworkBehaviour
         }
         _light.enabled = _isOn.Value;
 
-        // AsymmetricSpawner assigns the PC player to the host, and VR to clients.
-        if (IsHost && isActiveAndEnabled)
+        // AsymmetricSpawner assigns the VR player to the host, and PC to clients.
+        if (IsClient && !IsServer && isActiveAndEnabled)
         {
             _toggleAction.Enable();
         }
@@ -48,7 +48,7 @@ public class NetworkLightSource : Unity.Netcode.NetworkBehaviour
 
     private void OnEnable()
     {
-        if (IsSpawned && IsHost && _toggleAction != null)
+        if (IsSpawned && IsClient && !IsServer && _toggleAction != null)
         {
             _toggleAction.Enable();
         }
@@ -84,7 +84,7 @@ public class NetworkLightSource : Unity.Netcode.NetworkBehaviour
         {
             return;
         }
-        if (IsHost && NetworkManager.LocalClient != null &&
+        if (IsSpawned && IsClient && !IsServer && NetworkManager.LocalClient != null &&
             NetworkManager.LocalClient.PlayerObject != null)
         {
             Toggle();
@@ -112,17 +112,41 @@ public class NetworkLightSource : Unity.Netcode.NetworkBehaviour
 
     public void Toggle()
     {
-        if (IsSpawned && IsServer)
+        if (!IsSpawned) return;
+        if (IsServer)
         {
             SetLightState(!_isOn.Value);
+        }
+        else
+        {
+            ToggleLightRpc();
         }
     }
 
     private void SetLightState(bool isOn)
     {
-        if (IsSpawned && IsServer)
+        if (!IsSpawned) return;
+        if (IsServer)
         {
             _isOn.Value = isOn;
         }
+        else
+        {
+            SetLightStateRpc(isOn);
+        }
+    }
+
+    [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Server, InvokePermission = Unity.Netcode.RpcInvokePermission.Everyone)]
+    private void ToggleLightRpc(Unity.Netcode.RpcParams rpc = default)
+    {
+        if (!IsSpawned || !IsServer || rpc.Receive.SenderClientId == Unity.Netcode.NetworkManager.ServerClientId) return;
+        _isOn.Value = !_isOn.Value;
+    }
+
+    [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Server, InvokePermission = Unity.Netcode.RpcInvokePermission.Everyone)]
+    private void SetLightStateRpc(bool isOn, Unity.Netcode.RpcParams rpc = default)
+    {
+        if (!IsSpawned || !IsServer || rpc.Receive.SenderClientId == Unity.Netcode.NetworkManager.ServerClientId) return;
+        _isOn.Value = isOn;
     }
 }

@@ -486,7 +486,7 @@ public class NetworkFurnitureCustomizer : Unity.Netcode.NetworkBehaviour
         float targetSize, float yawDeltaDegrees, bool snapYaw, Unity.Netcode.RpcParams rpc = default)
     {
         ulong sender = rpc.Receive.SenderClientId;
-        if (sender == Unity.Netcode.NetworkManager.ServerClientId) return;
+        if (sender != Unity.Netcode.NetworkManager.ServerClientId) return;
         if (_settings.Value.Revision == 0) return;
         if (!NetworkManager.ConnectedClients.TryGetValue(sender, out var client) || client.PlayerObject == null) return;
         if (Vector3.Distance(client.PlayerObject.transform.position, transform.position) > _vrCustomizeReach) return;
@@ -867,7 +867,7 @@ public class NetworkFurnitureCustomizer : Unity.Netcode.NetworkBehaviour
     private void PaintRpc(Vector3 origin, Vector3 direction, Color color, Unity.Netcode.RpcParams rpc = default)
     {
         ulong sender = rpc.Receive.SenderClientId;
-        if (sender == 0 || !SharedScenePins.IsValidRay(origin, direction) ||
+        if (sender != Unity.Netcode.NetworkManager.ServerClientId || !SharedScenePins.IsValidRay(origin, direction) ||
             !NetworkManager.ConnectedClients.TryGetValue(sender, out var client) || client.PlayerObject == null ||
             Vector3.Distance(origin, client.PlayerObject.transform.position) > 12) return;
         if (!NetworkWallPaintState.IsFinite(new Vector3(color.r, color.g, color.b)) || float.IsNaN(color.a) || float.IsInfinity(color.a)) return;

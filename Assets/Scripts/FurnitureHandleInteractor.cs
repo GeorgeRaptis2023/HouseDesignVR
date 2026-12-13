@@ -282,7 +282,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private static readonly Color XArcColor = new Color(0.84f, 0.44f, 0.98f, 1f);
     private static readonly Color YArcColor = new Color(0.30f, 0.92f, 0.62f, 1f);
 
-    private bool LocalVR => IsSpawned && IsOwner && OwnerClientId != Unity.Netcode.NetworkManager.ServerClientId;
+    private bool LocalVR => IsSpawned && IsOwner && OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId;
     private bool UseProtractorDisplay => _iteration != ShowcaseIteration.DDD_Prototype1;
 
     private void Awake()

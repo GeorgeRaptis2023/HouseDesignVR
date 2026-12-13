@@ -38,11 +38,26 @@ public class FurniturePaletteState : Unity.Netcode.NetworkBehaviour
     public bool Publish(IReadOnlyList<string> ids,out string error)
     {
         error="";
-        if(!IsSpawned || !IsHost || !IsOwner || OwnerClientId!=Unity.Netcode.NetworkManager.ServerClientId){error="Only the PC host can publish.";return false;}
+        if(!IsSpawned || !IsClient || IsServer){error="Only the PC client can publish.";return false;}
         if(ids.Count<1 || ids.Count>MaximumSelection){error="Select 1–7 furniture items.";return false;}
         var next=new Snapshot{Batch=Current.Batch+1,CatalogVersion=new Unity.Collections.FixedString64Bytes(_catalog.Version)};
         foreach(var id in ids){if(next.Contains(id) || !_catalog.TryGet(id,out _)){error="Invalid or duplicate furniture item.";return false;}next.Items.Add(new Unity.Collections.FixedString64Bytes(id));}
-        _snapshot.Value=next;return true;
+        PublishPaletteRpc(next);return true;
+    }
+    [Unity.Netcode.Rpc(Unity.Netcode.SendTo.Server,InvokePermission=Unity.Netcode.RpcInvokePermission.Everyone)]
+    private void PublishPaletteRpc(Snapshot requested,Unity.Netcode.RpcParams rpc=default)
+    {
+        if(!IsSpawned || !IsServer || rpc.Receive.SenderClientId==Unity.Netcode.NetworkManager.ServerClientId)return;
+        if(requested.Items.Length<1 || requested.Items.Length>MaximumSelection || _catalog==null)return;
+        if(requested.CatalogVersion.ToString()!=_catalog.Version)return;
+        var next=new Snapshot{Batch=Current.Batch+1,CatalogVersion=new Unity.Collections.FixedString64Bytes(_catalog.Version)};
+        for(int i=0;i<requested.Items.Length;i++)
+        {
+            string id=requested.Items[i].ToString();
+            if(next.Contains(id) || !_catalog.TryGet(id,out _))return;
+            next.Items.Add(new Unity.Collections.FixedString64Bytes(id));
+        }
+        _snapshot.Value=next;
     }
     public bool CanSpawn(string id,uint batch,string version,out FurnitureCatalog.Entry entry,out string error)
     {

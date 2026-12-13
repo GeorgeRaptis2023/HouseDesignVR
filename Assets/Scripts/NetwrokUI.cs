@@ -12,6 +12,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using UnityEngine.XR;
 
 public class NetworkUI : MonoBehaviour
 {
@@ -70,13 +71,25 @@ public class NetworkUI : MonoBehaviour
     private RectTransform _dividerPivotRect;
     private Image _leftBackdropImage;
 
-    // Top-left Status & Relay Code Pills
+    // Top-left Status & Relay Code Pills (PC HUD & VR HUD)
     private RectTransform _statusPillRect;
     private float _statusTargetWidth = 360f;
     private Image _statusDot;
     private TextMeshProUGUI _statusLabel;
+
+    private GameObject _vrHudRoot;
+    private RectTransform _vrStatusPillRect;
+    private float _vrStatusTargetWidth = 340f;
+    private Image _vrStatusDot;
+    private TextMeshProUGUI _vrStatusLabel;
     private RectTransform _joinCodePillRect;
     private TextMeshProUGUI _hudJoinCodeLabel;
+
+    // World-space VR Join Code Pill (visible inside real VR headsets)
+    private GameObject _vrWorldCodeRoot;
+    private TextMeshProUGUI _vrWorldCodeLabel;
+    private Image _vrWorldStatusDot;
+    private Camera _vrWorldAttachedCamera;
 
     // Top-center Mode Hint Pill
     private GameObject _modeHintRoot;
@@ -106,7 +119,8 @@ public class NetworkUI : MonoBehaviour
     private InputAction _toggleHudAction;
     private bool _hudExpanded = true;
     private string _lastStatusText;
-    private bool _lastVrConnected;
+    private string _lastVrStatusText;
+    private bool _lastPcConnected;
 
     private bool _servicesReady;
     private bool _isConnecting;
@@ -151,6 +165,7 @@ public class NetworkUI : MonoBehaviour
             _toggleHudAction.Dispose();
         }
         if (_canvas != null) Destroy(_canvas.gameObject);
+        if (_vrWorldCodeRoot != null) Destroy(_vrWorldCodeRoot);
         if (_hudRoundedSprite != null) Destroy(_hudRoundedSprite);
         if (_hudRoundedTex != null) Destroy(_hudRoundedTex);
         if (_leftPanelGradientSprite != null) Destroy(_leftPanelGradientSprite);
@@ -162,7 +177,7 @@ public class NetworkUI : MonoBehaviour
     private void OnToggleHud(InputAction.CallbackContext context)
     {
         var manager = NetworkManager.Singleton;
-        if (manager == null || !manager.IsHost || !manager.IsListening) return;
+        if (manager == null || !manager.IsConnectedClient || manager.IsServer) return;
         if (PCFurnitureMenu.IsOpen || IsTypingInInputField()) return;
 
         _hudExpanded = !_hudExpanded;
@@ -190,11 +205,32 @@ public class NetworkUI : MonoBehaviour
 
         if (!connected)
         {
+            if (!_isConnecting && _servicesReady && _hostButton != null && !_hostButton.interactable)
+            {
+                SetConnectButtonsInteractable(true);
+            }
             UpdatePreviewCamera();
         }
 
-        // Το HUD μένει ενεργό και όταν ανοίγει το Catalogue για να κάνει morph το keybind pill
-        bool showPcHud = manager != null && manager.IsHost && manager.IsListening;
+        // Το VR HUD δείχνει τον κωδικό lobby και την κατάσταση σύνδεσης του PC
+        bool showVrHud = manager != null && manager.IsHost && manager.IsListening;
+        if (_vrHudRoot != null)
+        {
+            if (_vrHudRoot.activeSelf != showVrHud)
+            {
+                _vrHudRoot.SetActive(showVrHud);
+            }
+
+            if (showVrHud)
+            {
+                UpdateVrStatus(manager);
+                UpdateVrHudAnimations();
+            }
+        }
+        UpdateVrWorldCodeUI(manager, showVrHud);
+
+        // Το PC HUD μένει ενεργό και όταν ανοίγει το Catalogue για να κάνει morph το keybind pill
+        bool showPcHud = manager != null && manager.IsConnectedClient && !manager.IsServer;
         if (_hudRoot != null)
         {
             if (_hudRoot.activeSelf != showPcHud)
@@ -267,13 +303,10 @@ public class NetworkUI : MonoBehaviour
             var transport = manager.GetComponent<UnityTransport>();
             transport.SetRelayServerData(AllocationUtils.ToRelayServerData(allocation, "dtls"));
 
-            if (_hudJoinCodeLabel != null)
-            {
-                _hudJoinCodeLabel.text = $"Code: <color={UITheme.HexGold}><b>{_activeJoinCode}</b></color>";
-            }
+            RefreshVrJoinCodeLabels();
 
             GUIUtility.systemCopyBuffer = _activeJoinCode;
-            Debug.Log($"[Relay] Host started. Join Code (copied to clipboard): {_activeJoinCode}");
+            Debug.Log($"[Relay] VR Host started. Join Code (copied to clipboard): {_activeJoinCode}");
 
             if (!manager.StartHost())
             {
@@ -428,17 +461,24 @@ public class NetworkUI : MonoBehaviour
         }
     }
 
+    private void RefreshVrJoinCodeLabels()
+    {
+        string formatted = string.IsNullOrEmpty(_activeJoinCode)
+            ? "Code: ------"
+            : $"Code: <color={UITheme.HexGold}><b>{_activeJoinCode}</b></color>";
+
+        if (_hudJoinCodeLabel != null) _hudJoinCodeLabel.text = formatted;
+        if (_vrWorldCodeLabel != null) _vrWorldCodeLabel.text = formatted;
+    }
+
     private void UpdatePcStatus(NetworkManager manager)
     {
-        bool vrConnected = manager.ConnectedClientsList != null && manager.ConnectedClientsList.Count > 1;
         string modeSuffix = "";
         if (ScenePinTool.PCPlacementActive) modeSuffix = "  •  Pin Mode (Esc)";
         else if (PCVRRelocator.PCPlacementActive) modeSuffix = "  •  Move VR (Esc)";
         else if (PCSceneNoteTool.PCPlacementActive) modeSuffix = "  •  Note Mode (Esc)";
 
-        string statusText = vrConnected
-            ? "PC Architect  •  VR Connected" + modeSuffix
-            : "PC Architect  •  Waiting for VR" + modeSuffix;
+        string statusText = "PC Architect  •  VR Connected" + modeSuffix;
 
         if (statusText != _lastStatusText)
         {
@@ -451,16 +491,107 @@ public class NetworkUI : MonoBehaviour
             }
         }
 
-        if (vrConnected && !_lastVrConnected)
+        if (_statusDot != null && _statusDot.color != StatusConnected)
+        {
+            _statusDot.color = StatusConnected;
+        }
+    }
+
+    private void UpdateVrStatus(NetworkManager manager)
+    {
+        bool pcConnected = manager.ConnectedClientsList != null && manager.ConnectedClientsList.Count > 1;
+        string statusText = pcConnected
+            ? "VR Designer  •  PC Connected"
+            : "VR Designer  •  Waiting for PC";
+
+        if (statusText != _lastVrStatusText)
+        {
+            _lastVrStatusText = statusText;
+            if (_vrStatusLabel != null)
+            {
+                _vrStatusLabel.text = statusText;
+                _vrStatusLabel.ForceMeshUpdate();
+                _vrStatusTargetWidth = Mathf.Max(260f, _vrStatusLabel.preferredWidth + 52f);
+            }
+        }
+
+        if (pcConnected && !_lastPcConnected)
         {
             SoundEffectsManager.PlayVRConnected();
         }
 
-        if (_statusDot != null && (vrConnected != _lastVrConnected || _statusDot.color == Color.clear))
+        if (_vrStatusDot != null && (pcConnected != _lastPcConnected || _vrStatusDot.color == Color.clear))
         {
-            _lastVrConnected = vrConnected;
-            _statusDot.color = vrConnected ? StatusConnected : StatusWaiting;
+            _lastPcConnected = pcConnected;
+            _vrStatusDot.color = pcConnected ? StatusConnected : StatusWaiting;
         }
+
+        if (_vrWorldStatusDot != null)
+        {
+            _vrWorldStatusDot.color = pcConnected ? StatusConnected : StatusWaiting;
+        }
+    }
+
+    private void UpdateVrHudAnimations()
+    {
+        float t = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
+
+        if (_vrStatusPillRect != null)
+        {
+            _vrStatusPillRect.sizeDelta = Vector2.Lerp(
+                _vrStatusPillRect.sizeDelta,
+                new Vector2(_vrStatusTargetWidth, 36f),
+                t);
+
+            if (_joinCodePillRect != null)
+            {
+                float codeX = _vrStatusPillRect.anchoredPosition.x + _vrStatusPillRect.sizeDelta.x + 12f;
+                _joinCodePillRect.anchoredPosition = new Vector2(codeX, -20f);
+            }
+        }
+    }
+
+    private void UpdateVrWorldCodeUI(NetworkManager manager, bool showVrHud)
+    {
+        bool showWorld = showVrHud && XRSettings.isDeviceActive;
+        if (!showWorld)
+        {
+            if (_vrWorldCodeRoot != null && _vrWorldCodeRoot.activeSelf)
+            {
+                _vrWorldCodeRoot.SetActive(false);
+            }
+            return;
+        }
+
+        Camera vrCam = null;
+        if (manager != null && manager.LocalClient != null && manager.LocalClient.PlayerObject != null)
+        {
+            var localSetup = manager.LocalClient.PlayerObject.GetComponent<PlayerLocalSetup>();
+            if (localSetup != null) vrCam = localSetup.playerCamera;
+        }
+        if (vrCam == null) vrCam = Camera.main;
+        if (vrCam == null) return;
+
+        if (_vrWorldCodeRoot == null)
+        {
+            BuildVrWorldCodeUI();
+        }
+
+        if (_vrWorldAttachedCamera != vrCam)
+        {
+            _vrWorldAttachedCamera = vrCam;
+            _vrWorldCodeRoot.transform.SetParent(vrCam.transform, false);
+            _vrWorldCodeRoot.transform.localPosition = new Vector3(-0.22f, 0.16f, 0.85f);
+            _vrWorldCodeRoot.transform.localRotation = Quaternion.identity;
+            _vrWorldCodeRoot.transform.localScale = Vector3.one * 0.00065f;
+        }
+
+        if (!_vrWorldCodeRoot.activeSelf)
+        {
+            _vrWorldCodeRoot.SetActive(true);
+        }
+
+        RefreshVrJoinCodeLabels();
     }
 
     private void RefreshHotkeyState(bool immediate)
@@ -532,13 +663,6 @@ public class NetworkUI : MonoBehaviour
                 _statusPillRect.sizeDelta,
                 new Vector2(_statusTargetWidth, 36f),
                 t);
-
-            // Το JoinCodePill ακολουθεί δυναμικά τη δεξιά άκρη του StatusPill
-            if (_joinCodePillRect != null)
-            {
-                float codeX = _statusPillRect.anchoredPosition.x + _statusPillRect.sizeDelta.x + 12f;
-                _joinCodePillRect.anchoredPosition = new Vector2(codeX, -20f);
-            }
         }
 
         if (_modeHintRoot != null && _modeHintRoot.activeSelf && _modeHintRect != null)
@@ -600,6 +724,7 @@ public class NetworkUI : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
 
         BuildStartOverlay(root.transform);
+        BuildVrHud(root.transform);
         BuildPcHud(root.transform);
     }
 
@@ -662,11 +787,11 @@ public class NetworkUI : MonoBehaviour
         _hostButton = CreateMinimalMenuButton(
             _startOverlay.transform,
             "HostButton",
-            "PC ARCHITECT",
+            "VR DESIGNER",
             new Vector2(_menuButtonsLeftMargin, topButtonY),
             btnNormalText,
+            UITheme.VanillaCustard,
             UITheme.DeepSpaceBlue,
-            UITheme.TextPrimary,
             () =>
             {
                 SoundEffectsManager.PlayUIClick();
@@ -674,17 +799,15 @@ public class NetworkUI : MonoBehaviour
             });
 
         float clientY = topButtonY - stepY;
-        Color vrHoverFill = _useDarkLeftPanel ? UITheme.VanillaCustard : UITheme.DeepSpaceBlue;
-        Color vrHoverText = _useDarkLeftPanel ? UITheme.DeepSpaceBlue : UITheme.TextPrimary;
 
         _clientButton = CreateMinimalMenuButton(
             _startOverlay.transform,
             "ClientButton",
-            "VR DESIGNER",
+            "PC ARCHITECT",
             new Vector2(_menuButtonsLeftMargin, clientY),
             btnNormalText,
-            UITheme.VanillaCustard,
             UITheme.DeepSpaceBlue,
+            UITheme.TextPrimary,
             () =>
             {
                 string code = _joinCodeInputField != null ? _joinCodeInputField.text : string.Empty;
@@ -692,7 +815,7 @@ public class NetworkUI : MonoBehaviour
                 _ = StartClientWithRelayAsync(code);
             });
 
-        // Διακριτικό πεδίο εισαγωγής Relay Join Code ακριβώς κάτω από το VR DESIGNER
+        // Διακριτικό πεδίο εισαγωγής Relay Join Code ακριβώς κάτω από το PC ARCHITECT
         float joinInputY = clientY - (_menuButtonSize.y * 0.5f) - 27f;
         _joinCodeInputField = CreateJoinCodeInput(
             _startOverlay.transform,
@@ -918,6 +1041,80 @@ public class NetworkUI : MonoBehaviour
         return button;
     }
 
+    private void BuildVrHud(Transform canvasRoot)
+    {
+        _vrHudRoot = new GameObject("VRDesignerHUD", typeof(RectTransform));
+        _vrHudRoot.transform.SetParent(canvasRoot, false);
+        StretchFull(_vrHudRoot.GetComponent<RectTransform>());
+        _vrHudRoot.SetActive(false);
+
+        // Top-left VR Status Pill
+        var statusPill = CreatePanel("VRStatusPill", _vrHudRoot.transform, UITheme.HudPillBg, true, raycastTarget: false);
+        statusPill.AddComponent<RectMask2D>();
+        _vrStatusPillRect = statusPill.GetComponent<RectTransform>();
+        _vrStatusPillRect.anchorMin = _vrStatusPillRect.anchorMax = new Vector2(0f, 1f);
+        _vrStatusPillRect.pivot = new Vector2(0f, 1f);
+        _vrStatusPillRect.anchoredPosition = new Vector2(20f, -20f);
+        _vrStatusPillRect.sizeDelta = new Vector2(_vrStatusTargetWidth, 36f);
+
+        var dotGo = CreatePanel("VRStatusDot", statusPill.transform, StatusWaiting, true, raycastTarget: false);
+        var dotRect = dotGo.GetComponent<RectTransform>();
+        dotRect.anchorMin = dotRect.anchorMax = new Vector2(0f, 0.5f);
+        dotRect.pivot = new Vector2(0f, 0.5f);
+        dotRect.anchoredPosition = new Vector2(14f, 0f);
+        dotRect.sizeDelta = new Vector2(10f, 10f);
+        _vrStatusDot = dotGo.GetComponent<Image>();
+
+        _vrStatusLabel = CreateLabel("VRStatusLabel", statusPill.transform, "VR Designer  •  Waiting for PC", 14f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, _uiFont);
+        var labelRect = _vrStatusLabel.rectTransform;
+        labelRect.anchorMin = new Vector2(0f, 0f);
+        labelRect.anchorMax = new Vector2(1f, 1f);
+        labelRect.offsetMin = new Vector2(34f, 0f);
+        labelRect.offsetMax = new Vector2(-12f, 0f);
+
+        // Relay Join Code Pill δίπλα στο VR StatusPill
+        var codePill = CreatePanel("VRJoinCodePill", _vrHudRoot.transform, UITheme.HudPillBg, true, raycastTarget: false);
+        _joinCodePillRect = codePill.GetComponent<RectTransform>();
+        _joinCodePillRect.anchorMin = _joinCodePillRect.anchorMax = new Vector2(0f, 1f);
+        _joinCodePillRect.pivot = new Vector2(0f, 1f);
+        _joinCodePillRect.anchoredPosition = new Vector2(20f + _vrStatusTargetWidth + 12f, -20f);
+        _joinCodePillRect.sizeDelta = new Vector2(165f, 36f);
+
+        _hudJoinCodeLabel = CreateLabel("VRJoinCodeLabel", codePill.transform, "Code: ------", 14f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.Center, _uiFont);
+        StretchFull(_hudJoinCodeLabel.rectTransform);
+    }
+
+    private void BuildVrWorldCodeUI()
+    {
+        _vrWorldCodeRoot = new GameObject("VRJoinCodeWorldUI", typeof(RectTransform), typeof(Canvas));
+        var canvas = _vrWorldCodeRoot.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.WorldSpace;
+        canvas.sortingOrder = 120;
+
+        var rootRect = _vrWorldCodeRoot.GetComponent<RectTransform>();
+        rootRect.sizeDelta = new Vector2(240f, 44f);
+
+        var pill = CreatePanel("VRWorldCodePill", _vrWorldCodeRoot.transform, UITheme.HudPillBg, true, raycastTarget: false);
+        StretchFull(pill.GetComponent<RectTransform>());
+
+        var dotGo = CreatePanel("VRWorldStatusDot", pill.transform, StatusWaiting, true, raycastTarget: false);
+        var dotRect = dotGo.GetComponent<RectTransform>();
+        dotRect.anchorMin = dotRect.anchorMax = new Vector2(0f, 0.5f);
+        dotRect.pivot = new Vector2(0f, 0.5f);
+        dotRect.anchoredPosition = new Vector2(14f, 0f);
+        dotRect.sizeDelta = new Vector2(10f, 10f);
+        _vrWorldStatusDot = dotGo.GetComponent<Image>();
+
+        _vrWorldCodeLabel = CreateLabel("VRWorldCodeLabel", pill.transform, "Code: ------", 18f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, _uiFont);
+        var labelRect = _vrWorldCodeLabel.rectTransform;
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(34f, 0f);
+        labelRect.offsetMax = new Vector2(-14f, 0f);
+
+        _vrWorldCodeRoot.SetActive(false);
+    }
+
     private void BuildPcHud(Transform canvasRoot)
     {
         _hudRoot = new GameObject("PCArchitectHUD", typeof(RectTransform));
@@ -934,7 +1131,7 @@ public class NetworkUI : MonoBehaviour
         _statusPillRect.anchoredPosition = new Vector2(20f, -20f);
         _statusPillRect.sizeDelta = new Vector2(_statusTargetWidth, 36f);
 
-        var dotGo = CreatePanel("StatusDot", statusPill.transform, StatusWaiting, true, raycastTarget: false);
+        var dotGo = CreatePanel("StatusDot", statusPill.transform, StatusConnected, true, raycastTarget: false);
         var dotRect = dotGo.GetComponent<RectTransform>();
         dotRect.anchorMin = dotRect.anchorMax = new Vector2(0f, 0.5f);
         dotRect.pivot = new Vector2(0f, 0.5f);
@@ -942,23 +1139,12 @@ public class NetworkUI : MonoBehaviour
         dotRect.sizeDelta = new Vector2(10f, 10f);
         _statusDot = dotGo.GetComponent<Image>();
 
-        _statusLabel = CreateLabel("StatusLabel", statusPill.transform, "PC Architect  •  Waiting for VR", 14f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, _uiFont);
+        _statusLabel = CreateLabel("StatusLabel", statusPill.transform, "PC Architect  •  VR Connected", 14f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, _uiFont);
         var labelRect = _statusLabel.rectTransform;
         labelRect.anchorMin = new Vector2(0f, 0f);
         labelRect.anchorMax = new Vector2(1f, 1f);
         labelRect.offsetMin = new Vector2(34f, 0f);
         labelRect.offsetMax = new Vector2(-12f, 0f);
-
-        // Relay Join Code Pill δίπλα στο StatusPill
-        var codePill = CreatePanel("JoinCodePill", _hudRoot.transform, UITheme.HudPillBg, true, raycastTarget: false);
-        _joinCodePillRect = codePill.GetComponent<RectTransform>();
-        _joinCodePillRect.anchorMin = _joinCodePillRect.anchorMax = new Vector2(0f, 1f);
-        _joinCodePillRect.pivot = new Vector2(0f, 1f);
-        _joinCodePillRect.anchoredPosition = new Vector2(20f + _statusTargetWidth + 12f, -20f);
-        _joinCodePillRect.sizeDelta = new Vector2(165f, 36f);
-
-        _hudJoinCodeLabel = CreateLabel("JoinCodeLabel", codePill.transform, "Code: ------", 14f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.Center, _uiFont);
-        StretchFull(_hudJoinCodeLabel.rectTransform);
 
         // Top-center Mode Hint Pill (για Move VR, Pin, Note)
         _modeHintRoot = CreatePanel("ModeHintPill", _hudRoot.transform, UITheme.HudPillBg, true, raycastTarget: false);

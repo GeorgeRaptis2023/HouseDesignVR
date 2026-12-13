@@ -369,14 +369,14 @@ public class SharedScenePins : NetworkBehaviour
     }
 
     /// <summary>
-    /// Host PC assigns 1-7 furniture prefabs and an optional text note to a pin, auto-pinging VR.
+    /// PC client assigns 1-7 furniture prefabs and an optional text note to a pin, auto-pinging VR.
     /// </summary>
     public bool AssignPinContent(uint pinId, IReadOnlyList<string> prefabIds, string noteText, out string error)
     {
         error = string.Empty;
-        if (!IsSpawned || !IsServer || !IsHost)
+        if (!IsSpawned || !IsClient || IsServer)
         {
-            error = "Only the PC host can assign prefabs to a pin.";
+            error = "Only the PC client can assign prefabs to a pin.";
             return false;
         }
         if (prefabIds == null || prefabIds.Count < 1 || prefabIds.Count > MaxPinPrefabs)
@@ -403,17 +403,79 @@ public class SharedScenePins : NetworkBehaviour
             return false;
         }
 
-        var updated = _pins[index];
-        updated.PrefabIds.Clear();
-        updated.SelectedCategory = default;
+        var payload = new PinContentUpdate
+        {
+            PinId = pinId,
+            NoteText = new FixedString128Bytes(cleanNote)
+        };
         for (int i = 0; i < prefabIds.Count; i++)
         {
             string id = prefabIds[i];
-            if (updated.ContainsPrefab(id) || !catalog.TryGet(id, out _))
+            if (payload.ContainsPrefab(id) || !catalog.TryGet(id, out _))
             {
                 error = "Invalid or duplicate furniture item.";
                 return false;
             }
+            payload.PrefabIds.Add(new FixedString64Bytes(id));
+        }
+
+        AssignPinContentRpc(payload);
+        return true;
+    }
+
+    private struct PinContentUpdate : INetworkSerializable
+    {
+        public uint PinId;
+        public FixedString128Bytes NoteText;
+        public FixedList512Bytes<FixedString64Bytes> PrefabIds;
+
+        public bool ContainsPrefab(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            for (int i = 0; i < PrefabIds.Length; i++)
+            {
+                if (PrefabIds[i].ToString() == id) return true;
+            }
+            return false;
+        }
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref PinId);
+            serializer.SerializeValue(ref NoteText);
+            byte count = (byte)PrefabIds.Length;
+            serializer.SerializeValue(ref count);
+            if (count > MaxPinPrefabs) throw new InvalidOperationException("Invalid pin prefab shortlist length.");
+            if (serializer.IsReader) PrefabIds.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                var id = serializer.IsReader ? default(FixedString64Bytes) : PrefabIds[i];
+                serializer.SerializeValue(ref id);
+                if (serializer.IsReader) PrefabIds.Add(id);
+            }
+        }
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    private void AssignPinContentRpc(PinContentUpdate payload, RpcParams rpcParams = default)
+    {
+        if (!IsSpawned || !IsServer || rpcParams.Receive.SenderClientId == NetworkManager.ServerClientId) return;
+        if (payload.PrefabIds.Length < 1 || payload.PrefabIds.Length > MaxPinPrefabs) return;
+        if (!TrySanitizePinNote(payload.NoteText.ToString(), out string cleanNote, out _)) return;
+
+        var catalog = FurniturePaletteState.Instance != null ? FurniturePaletteState.Instance.Catalog : null;
+        if (catalog == null) return;
+
+        int index = FindPinIndex(payload.PinId);
+        if (index < 0) return;
+
+        var updated = _pins[index];
+        updated.PrefabIds.Clear();
+        updated.SelectedCategory = default;
+        for (int i = 0; i < payload.PrefabIds.Length; i++)
+        {
+            string id = payload.PrefabIds[i].ToString();
+            if (updated.ContainsPrefab(id) || !catalog.TryGet(id, out _)) return;
             updated.PrefabIds.Add(new FixedString64Bytes(id));
         }
 
@@ -421,18 +483,17 @@ public class SharedScenePins : NetworkBehaviour
         updated.Revision++;
         updated.PingNonce++;
         _pins[index] = updated;
-        return true;
     }
 
     /// <summary>
-    /// Host PC updates or clears a pin's text note (works even on empty pins with 0 prefabs).
+    /// PC client updates or clears a pin's text note (works even on empty pins with 0 prefabs).
     /// </summary>
     public bool UpdatePinNote(uint pinId, string noteText, out string error)
     {
         error = string.Empty;
-        if (!IsSpawned || !IsServer || !IsHost)
+        if (!IsSpawned || !IsClient || IsServer)
         {
-            error = "Only the PC host can edit pin notes.";
+            error = "Only the PC client can edit pin notes.";
             return false;
         }
         if (!TrySanitizePinNote(noteText, out string cleanNote, out error))
@@ -447,12 +508,24 @@ public class SharedScenePins : NetworkBehaviour
             return false;
         }
 
+        UpdatePinNoteRpc(pinId, new FixedString128Bytes(cleanNote));
+        return true;
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    private void UpdatePinNoteRpc(uint pinId, FixedString128Bytes noteText, RpcParams rpcParams = default)
+    {
+        if (!IsSpawned || !IsServer || rpcParams.Receive.SenderClientId == NetworkManager.ServerClientId) return;
+        if (!TrySanitizePinNote(noteText.ToString(), out string cleanNote, out _)) return;
+
+        int index = FindPinIndex(pinId);
+        if (index < 0) return;
+
         var updated = _pins[index];
         updated.NoteText = new FixedString128Bytes(cleanNote);
         updated.Revision++;
         if (!string.IsNullOrEmpty(cleanNote)) updated.PingNonce++;
         _pins[index] = updated;
-        return true;
     }
 
     /// <summary>
@@ -475,31 +548,49 @@ public class SharedScenePins : NetworkBehaviour
     }
 
     /// <summary>
-    /// Host PC sends a visual pulse + spatial audio ping on an existing pin to draw VR attention.
+    /// PC client sends a visual pulse + spatial audio ping on an existing pin to draw VR attention.
     /// </summary>
     public bool PingPin(uint pinId)
     {
-        if (!IsSpawned || !IsServer || !IsHost) return false;
+        if (!IsSpawned || !IsClient || IsServer) return false;
+        if (FindPinIndex(pinId) < 0) return false;
+
+        PingPinRpc(pinId);
+        return true;
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    private void PingPinRpc(uint pinId, RpcParams rpcParams = default)
+    {
+        if (!IsSpawned || !IsServer || rpcParams.Receive.SenderClientId == NetworkManager.ServerClientId) return;
         int index = FindPinIndex(pinId);
-        if (index < 0) return false;
+        if (index < 0) return;
 
         var updated = _pins[index];
         updated.PingNonce++;
         _pins[index] = updated;
-        return true;
     }
 
     /// <summary>
-    /// Host PC deletes an unwanted pin.
+    /// PC client deletes an unwanted pin.
     /// </summary>
     public bool DeletePin(uint pinId)
     {
-        if (!IsSpawned || !IsServer || !IsHost) return false;
+        if (!IsSpawned || !IsClient || IsServer) return false;
+        if (FindPinIndex(pinId) < 0) return false;
+
+        DeletePinFromPCRpc(pinId);
+        return true;
+    }
+
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+    private void DeletePinFromPCRpc(uint pinId, RpcParams rpcParams = default)
+    {
+        if (!IsSpawned || !IsServer || rpcParams.Receive.SenderClientId == NetworkManager.ServerClientId) return;
         int index = FindPinIndex(pinId);
-        if (index < 0) return false;
+        if (index < 0) return;
 
         _pins.RemoveAt(index);
-        return true;
     }
 
     /// <summary>
@@ -522,7 +613,7 @@ public class SharedScenePins : NetworkBehaviour
         double now = Time.unscaledTimeAsDouble;
         if (_nextAllowed.TryGetValue(sender, out double next) && now < next) return;
 
-        bool pc = sender == NetworkManager.ServerClientId;
+        bool pc = sender != NetworkManager.ServerClientId;
         int hidden = LayerMask.NameToLayer("PCInvisible");
         int mask = pc && hidden >= 0 ? ~(1 << hidden) : ~0;
         if (!RaycastIgnoringPins(new Ray(origin, direction), pc ? _pcReach : _vrReach, mask, out var hit)) return;
@@ -550,7 +641,7 @@ public class SharedScenePins : NetworkBehaviour
         RpcParams rpcParams = default)
     {
         ulong sender = rpcParams.Receive.SenderClientId;
-        if (!IsServer || !IsSpawned || sender == NetworkManager.ServerClientId) return;
+        if (!IsServer || !IsSpawned || sender != NetworkManager.ServerClientId) return;
 
         if (!NetworkManager.ConnectedClients.TryGetValue(sender, out var client) || client.PlayerObject == null)
         {
@@ -638,7 +729,7 @@ public class SharedScenePins : NetworkBehaviour
     private void SelectPinCategoryRpc(uint pinId, uint expectedRevision, FixedString64Bytes category, RpcParams rpcParams = default)
     {
         ulong sender = rpcParams.Receive.SenderClientId;
-        if (!IsServer || !IsSpawned || sender == NetworkManager.ServerClientId) return;
+        if (!IsServer || !IsSpawned || sender != NetworkManager.ServerClientId) return;
         if (!NetworkManager.ConnectedClients.TryGetValue(sender, out var client) || client.PlayerObject == null) return;
 
         int index = FindPinIndex(pinId);
@@ -675,7 +766,7 @@ public class SharedScenePins : NetworkBehaviour
     private void DeletePinFromVRRpc(uint pinId, RpcParams rpcParams = default)
     {
         ulong sender = rpcParams.Receive.SenderClientId;
-        if (!IsServer || !IsSpawned || sender == NetworkManager.ServerClientId) return;
+        if (!IsServer || !IsSpawned || sender != NetworkManager.ServerClientId) return;
         if (!NetworkManager.ConnectedClients.TryGetValue(sender, out var client) || client.PlayerObject == null) return;
 
         int index = FindPinIndex(pinId);

@@ -64,7 +64,7 @@ public class PCTrellisSpawnerTool : NetworkBehaviour
     private bool IsLocalPC =>
         IsSpawned &&
         IsOwner &&
-        OwnerClientId == NetworkManager.ServerClientId;
+        OwnerClientId != NetworkManager.ServerClientId;
 
     private void Awake()
     {
@@ -86,6 +86,14 @@ public class PCTrellisSpawnerTool : NetworkBehaviour
                 "TrellisGlbPayload",
                 OnReceiveGlbPayload
             );
+
+            if (IsServer)
+            {
+                NetworkManager.Singleton.CustomMessagingManager.RegisterNamedMessageHandler(
+                    "TrellisSpawnRequest",
+                    OnReceiveSpawnRequest
+                );
+            }
         }
 
         if (IsLocalPC)
@@ -891,14 +899,50 @@ public class PCTrellisSpawnerTool : NetworkBehaviour
     }
 
 
+    private void OnReceiveSpawnRequest(ulong senderClientId, FastBufferReader reader)
+    {
+        if (!IsServer || senderClientId != OwnerClientId || OwnerClientId == NetworkManager.ServerClientId)
+            return;
+
+        reader.ReadValueSafe(out int byteLength);
+        if (byteLength <= 0 || byteLength > 64 * 1024 * 1024)
+            return;
+
+        byte[] glbBytes = new byte[byteLength];
+        reader.ReadBytesSafe(ref glbBytes, byteLength);
+        SpawnObjectInCenterOfScreen(glbBytes);
+    }
+
     private void SpawnObjectInCenterOfScreen(byte[] glbBytes)
     {
-        if (!IsServer || _generatedObjectPrefab == null)
+        if (_generatedObjectPrefab == null)
         {
             Debug.LogError(
-                "[Trellis] Cannot spawn: server or prefab reference is missing."
+                "[Trellis] Cannot spawn: prefab reference is missing."
             );
 
+            return;
+        }
+
+        if (!IsServer)
+        {
+            if (NetworkManager.Singleton == null || NetworkManager.Singleton.CustomMessagingManager == null ||
+                glbBytes == null || glbBytes.Length == 0)
+            {
+                return;
+            }
+
+            int capacity = glbBytes.Length + sizeof(int) + sizeof(int);
+            using var writer = new FastBufferWriter(capacity, Unity.Collections.Allocator.Temp);
+            writer.WriteValueSafe(glbBytes.Length);
+            writer.WriteBytesSafe(glbBytes);
+
+            NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(
+                "TrellisSpawnRequest",
+                NetworkManager.ServerClientId,
+                writer,
+                NetworkDelivery.ReliableFragmentedSequenced
+            );
             return;
         }
 
@@ -943,6 +987,8 @@ public class PCTrellisSpawnerTool : NetworkBehaviour
         {
             NetworkManager.Singleton.CustomMessagingManager
                 .UnregisterNamedMessageHandler("TrellisGlbPayload");
+            NetworkManager.Singleton.CustomMessagingManager
+                .UnregisterNamedMessageHandler("TrellisSpawnRequest");
         }
     }
 
