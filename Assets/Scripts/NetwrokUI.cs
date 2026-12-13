@@ -74,7 +74,8 @@ public class NetworkUI : MonoBehaviour
     private enum HotkeyMode { Expanded, Collapsed, CatalogueOpen }
 
     private static NetworkUI _instance;
-    public static bool IsStartupXrRigActive => _instance != null && _instance._startupXrRig != null;
+    public static bool IsStartupXrRigActive =>
+    _instance != null && _instance._startupXrRig != null && _instance._startupXrRig.activeSelf;
 
     private Canvas _canvas;
     private RectTransform _canvasRect;
@@ -470,9 +471,10 @@ public class NetworkUI : MonoBehaviour
 
     private void TryEnsureStartupXrRig()
     {
-        if (_startupXrRig != null || !ShouldUseStartupXrRig()) return;
+        if (!ShouldUseStartupXrRig()) return;
+        if (_startupXrRig != null && _startupXrRig.activeSelf) return;
 
-        if (_startupXrRigPrefab == null)
+        if (_startupXrRig == null && _startupXrRigPrefab == null)
         {
             if (!_loggedMissingStartupRig)
             {
@@ -497,40 +499,50 @@ public class NetworkUI : MonoBehaviour
         _startupAnchorForward = flatForward;
         _startupTrackingAligned = false;
 
-        _startupXrRig = Instantiate(_startupXrRigPrefab);
-        _startupXrRig.name = "StartupXRRig";
-
-        // Disable locomotion, physics, and Netcode components on the pre-lobby rig
-        var controller = _startupXrRig.GetComponent<CharacterController>();
-        if (controller != null) controller.enabled = false;
-
-        var locomotion = _startupXrRig.transform.Find("Locomotion");
-        if (locomotion != null) locomotion.gameObject.SetActive(false);
-
-        foreach (var netBehaviour in _startupXrRig.GetComponentsInChildren<NetworkBehaviour>(true))
+        if (_startupXrRig == null)
         {
-            netBehaviour.enabled = false;
+            _startupXrRig = Instantiate(_startupXrRigPrefab);
+            _startupXrRig.name = "StartupXRRig";
+
+            // Disable locomotion, physics, and Netcode components on the pre-lobby rig
+            var controller = _startupXrRig.GetComponent<CharacterController>();
+            if (controller != null) controller.enabled = false;
+
+            var locomotion = _startupXrRig.transform.Find("Locomotion");
+            if (locomotion != null) locomotion.gameObject.SetActive(false);
+
+            foreach (var netBehaviour in _startupXrRig.GetComponentsInChildren<NetworkBehaviour>(true))
+                netBehaviour.enabled = false;
+            foreach (var poseSource in _startupXrRig.GetComponentsInChildren<ThreePointXRBodyPoseSource>(true))
+                poseSource.enabled = false;
+            foreach (var questPose in _startupXrRig.GetComponentsInChildren<MetaQuestBodyPoseSource>(true))
+                questPose.enabled = false;
+
+            var netTransform = _startupXrRig.GetComponent<Unity.Netcode.Components.NetworkTransform>();
+            if (netTransform != null) netTransform.enabled = false;
         }
-        foreach (var poseSource in _startupXrRig.GetComponentsInChildren<ThreePointXRBodyPoseSource>(true))
+        else
         {
-            poseSource.enabled = false;
+            // Επανενεργοποίηση του υπάρχοντος rig που απενεργοποιήθηκε στην TeardownStartupXrRig
+            _startupXrRig.SetActive(true);
+
+            foreach (var cam in _startupXrRig.GetComponentsInChildren<Camera>(true))
+                cam.enabled = true;
+            foreach (var listener in _startupXrRig.GetComponentsInChildren<AudioListener>(true))
+                listener.enabled = true;
+            foreach (var poseDriver in _startupXrRig.GetComponentsInChildren<UnityEngine.InputSystem.XR.TrackedPoseDriver>(true))
+                poseDriver.enabled = true;
+            foreach (var interactor in _startupXrRig.GetComponentsInChildren<XRBaseInteractor>(true))
+                interactor.enabled = true;
+            foreach (var group in _startupXrRig.GetComponentsInChildren<XRInteractionGroup>(true))
+                group.enabled = true;
         }
-        foreach (var questPose in _startupXrRig.GetComponentsInChildren<MetaQuestBodyPoseSource>(true))
-        {
-            questPose.enabled = false;
-        }
-        var netTransform = _startupXrRig.GetComponent<Unity.Netcode.Components.NetworkTransform>();
-        if (netTransform != null) netTransform.enabled = false;
 
         // Keep both NearFarInteractor (XRI 3.x) and XRRayInteractor enabled so controllers can point & click the UI
         foreach (var nearFar in _startupXrRig.GetComponentsInChildren<NearFarInteractor>(true))
-        {
             nearFar.enabled = true;
-        }
         foreach (var rayInteractor in _startupXrRig.GetComponentsInChildren<XRRayInteractor>(true))
-        {
             rayInteractor.enabled = true;
-        }
 
         _startupXrOrigin = _startupXrRig.GetComponent<XROrigin>();
         var localSetup = _startupXrRig.GetComponent<PlayerLocalSetup>();
