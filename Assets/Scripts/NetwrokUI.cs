@@ -447,9 +447,38 @@ public class NetworkUI : MonoBehaviour
             _sceneMainCamera = Camera.main;
         }
     }
+    private static bool HasMultiplayerPlayModeTag(string targetTag)
+    {
+#if UNITY_EDITOR
+        try
+        {
+            var tags = Unity.Multiplayer.PlayMode.CurrentPlayer.ReadOnlyTags();
+            if (tags != null)
+            {
+                for (int i = 0; i < tags.Length; i++)
+                {
+                    if (string.Equals(tags[i], targetTag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Multiplayer Play Mode package not active or unavailable
+        }
+#endif
+        return false;
+    }
 
     private bool ShouldUseStartupXrRig()
     {
+        if (HasMultiplayerPlayModeTag("pc"))
+        {
+            return false;
+        }
+
         switch (_startupMenuMode)
         {
             case StartupMenuMode.ForceStartupXRRig:
@@ -457,14 +486,54 @@ public class NetworkUI : MonoBehaviour
             case StartupMenuMode.DesktopOnly:
                 return false;
             default:
+#if UNITY_ANDROID && !UNITY_EDITOR
+                return true;
+#else
                 return XRSettings.isDeviceActive;
+#endif
         }
     }
 
     private void TryEnsureStartupXrRig()
     {
         if (!ShouldUseStartupXrRig()) return;
-        if (_startupXrRig != null && _startupXrRig.activeSelf) return;
+
+        // Re-enable the existing StartupXRRig if it was previously deactivated after a session
+        if (_startupXrRig != null)
+        {
+            if (!_startupXrRig.activeSelf)
+            {
+                ResolveSceneMainCamera();
+                if (_sceneMainCamera != null)
+                {
+                    _sceneMainCamera.gameObject.SetActive(false);
+                }
+
+                _startupXrRig.SetActive(true);
+                foreach (var cam in _startupXrRig.GetComponentsInChildren<Camera>(true))
+                    cam.enabled = true;
+                foreach (var listener in _startupXrRig.GetComponentsInChildren<AudioListener>(true))
+                    listener.enabled = true;
+                foreach (var poseDriver in _startupXrRig.GetComponentsInChildren<UnityEngine.InputSystem.XR.TrackedPoseDriver>(true))
+                    poseDriver.enabled = true;
+                foreach (var nearFar in _startupXrRig.GetComponentsInChildren<NearFarInteractor>(true))
+                    nearFar.enabled = true;
+                foreach (var interactor in _startupXrRig.GetComponentsInChildren<XRBaseInteractor>(true))
+                    interactor.enabled = true;
+                foreach (var group in _startupXrRig.GetComponentsInChildren<XRInteractionGroup>(true))
+                    group.enabled = true;
+
+                _startupXrOrigin = _startupXrRig.GetComponent<XROrigin>();
+                var setup = _startupXrRig.GetComponent<PlayerLocalSetup>();
+                _startupXrCamera = setup != null && setup.playerCamera != null
+                    ? setup.playerCamera
+                    : _startupXrRig.GetComponentInChildren<Camera>(true);
+                _startupTrackingAligned = false;
+
+                ConfigureMenuCanvasForVR(true);
+            }
+            return;
+        }
 
         if (_startupXrRig == null && _startupXrRigPrefab == null)
         {
@@ -560,6 +629,9 @@ public class NetworkUI : MonoBehaviour
 
         ConfigureMenuCanvasForVR(true);
     }
+
+
+    
 
     private void UpdateStartupXrTrackingAlignment()
     {
