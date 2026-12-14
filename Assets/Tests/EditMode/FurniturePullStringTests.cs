@@ -642,4 +642,58 @@ public class FurniturePullStringTests
             UnityEngine.Object.DestroyImmediate(catalog);
         }
     }
+
+    [Test]
+    public void AxisAngleLimitsClampAndScaleDiscreteAndContinuousRanges()
+    {
+        var evaluator = FindType("PullStringEvaluator");
+        var discreteLimit = evaluator.GetMethod("EvaluateAxisAngleWithLimit", BindingFlags.Public | BindingFlags.Static);
+        var sliceLimit = evaluator.GetMethod("SliceCenterAngleWithLimit", BindingFlags.Public | BindingFlags.Static);
+        var contLimit = evaluator.GetMethod("EvaluateContinuousAxisAngleWithLimit", BindingFlags.Public | BindingFlags.Static);
+        var directLimit = evaluator.GetMethod("EvaluateContinuousAxisAngleDirectWithLimit", BindingFlags.Public | BindingFlags.Static);
+        var dirMethod = evaluator.GetMethod("DirectionFromAxisAngle", BindingFlags.Public | BindingFlags.Static);
+        Assert.IsNotNull(discreteLimit);
+        Assert.IsNotNull(sliceLimit);
+        Assert.IsNotNull(contLimit);
+        Assert.IsNotNull(directLimit);
+
+        var angType = FindType("AngularSliceEvaluation");
+        var angStep = angType.GetField("StepOffset");
+        var angDeg = angType.GetField("AngleDegrees");
+
+        var contType = FindType("ContinuousAngleEvaluation");
+        var contVal = contType.GetField("Value");
+        var contDeg = contType.GetField("AngleDegrees");
+
+        // With maxHalfAngle = 50° (active arc [40°, 140°]) and centerHalf = 20° ([70°, 110°]):
+        // Pulling to 140° (+50° right) hits outermost right slice (+2 of 2) and clamps past 140°.
+        Vector3 dir140 = (Vector3)dirMethod.Invoke(null, new object[] { 140f, Vector3.right, Vector3.back });
+        object d140 = discreteLimit.Invoke(null, new object[] { Vector3.Dot(dir140, Vector3.right), Vector3.Dot(dir140, Vector3.back), 2, 2, 20f, 50f });
+        Assert.AreEqual(2, (int)angStep.GetValue(d140));
+        Assert.AreEqual(140f, (float)angDeg.GetValue(d140), 0.5f);
+
+        Vector3 dir170 = (Vector3)dirMethod.Invoke(null, new object[] { 170f, Vector3.right, Vector3.back });
+        object d170 = discreteLimit.Invoke(null, new object[] { Vector3.Dot(dir170, Vector3.right), Vector3.Dot(dir170, Vector3.back), 2, 2, 20f, 50f });
+        Assert.AreEqual(2, (int)angStep.GetValue(d170));
+        Assert.AreEqual(140f, (float)angDeg.GetValue(d170), 0.5f);
+
+        // Slice centers stay inside [40°, 140°]
+        float leftOuterMid = (float)sliceLimit.Invoke(null, new object[] { -2, 2, 2, 20f, 50f });
+        float rightOuterMid = (float)sliceLimit.Invoke(null, new object[] { 2, 2, 2, 20f, 50f });
+        Assert.AreEqual(47.5f, leftOuterMid, 0.2f);
+        Assert.AreEqual(132.5f, rightOuterMid, 0.2f);
+
+        // Continuous rotation reaches full +180° at 150° when maxHalfAngle = 60° ([30°, 150°])
+        Vector3 dir150 = (Vector3)dirMethod.Invoke(null, new object[] { 150f, Vector3.right, Vector3.back });
+        object c150 = contLimit.Invoke(null, new object[] { Vector3.Dot(dir150, Vector3.right), Vector3.Dot(dir150, Vector3.back), -180f, 180f, 14f, 60f });
+        Assert.AreEqual(180f, (float)contVal.GetValue(c150), 0.5f);
+        Assert.AreEqual(150f, (float)contDeg.GetValue(c150), 0.5f);
+
+        // Direct continuous (CCC Hue/Lum) reaches 0 at 30° and 360 at 150° when maxHalfAngle = 60°
+        Vector3 dir30 = (Vector3)dirMethod.Invoke(null, new object[] { 30f, Vector3.right, Vector3.back });
+        object h30 = directLimit.Invoke(null, new object[] { Vector3.Dot(dir30, Vector3.right), Vector3.Dot(dir30, Vector3.back), 0f, 360f, 60f });
+        object h150 = directLimit.Invoke(null, new object[] { Vector3.Dot(dir150, Vector3.right), Vector3.Dot(dir150, Vector3.back), 0f, 360f, 60f });
+        Assert.AreEqual(0f, (float)contVal.GetValue(h30), 0.5f);
+        Assert.AreEqual(360f, (float)contVal.GetValue(h150), 0.5f);
+    }
 }
