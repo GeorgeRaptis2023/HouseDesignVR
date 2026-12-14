@@ -372,7 +372,7 @@ public class PCVRRelocator : NetworkBehaviour
 
         if (_activeTarget.RequestFromHost(_carryFloorPoint, out string error))
         {
-            SoundEffectsManager.PlayUIClick();
+            // Το teleport SFX παίζει αυτόματα μέσω VRHostTeleport.PlayRemoteTeleportAudioRpc
             StopCarrying(playCancelSound: false, restoreConsentHint: false);
             ClearOwnedHint();
         }
@@ -386,7 +386,11 @@ public class PCVRRelocator : NetworkBehaviour
 
     private void UpdateConsentNotification(bool consentNow)
     {
-        if (consentNow && !_wasConsentActive)
+        bool becameActive = consentNow && !_wasConsentActive;
+        bool becameInactive = !consentNow && _wasConsentActive;
+        _wasConsentActive = consentNow;
+
+        if (becameActive)
         {
             SoundEffectsManager.PlaySendToVR();
             if (!IsCarrying && !Busy())
@@ -394,7 +398,7 @@ public class PCVRRelocator : NetworkBehaviour
                 ShowConsentReadyBanner();
             }
         }
-        else if (!consentNow && _wasConsentActive)
+        else if (becameInactive)
         {
             if (IsCarrying)
                 StopCarrying(playCancelSound: false, restoreConsentHint: false);
@@ -411,8 +415,6 @@ public class PCVRRelocator : NetworkBehaviour
             // Yield HUD hint cleanly if another PC tool opens
             _ownedHintKind = OwnedHintKind.None;
         }
-
-        _wasConsentActive = consentNow;
     }
 
     private void UpdateTimedHintExpiry(bool consentNow)

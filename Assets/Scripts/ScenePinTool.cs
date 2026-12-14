@@ -168,6 +168,8 @@ public class ScenePinTool : NetworkBehaviour
         }
 
         IsPlacing = true;
+        SoundEffectsManager.PlayPinModeToggle(true);
+
         if (IsPC)
         {
             _previousCursorLock = Cursor.lockState;
@@ -181,7 +183,6 @@ public class ScenePinTool : NetworkBehaviour
                 _pcGrabber.enabled = false;
             }
 
-            SoundEffectsManager.PlayModeToggle(true);
             NetworkUI.ShowModeHint($"<color={UITheme.HexGold}><b>PIN</b></color>  •  Click a surface to place a pin  (<color={UITheme.HexGold}><b>P / Esc</b></color> cancel)");
         }
         else if (_wallPainter != null && !_paintSuppressed)
@@ -194,11 +195,15 @@ public class ScenePinTool : NetworkBehaviour
 
     private void StopPlacement(bool playCancelSound = false)
     {
+        if (IsPlacing && playCancelSound)
+        {
+            SoundEffectsManager.PlayPinModeToggle(false);
+        }
+
         if (IsPlacing && IsPC)
         {
             Cursor.lockState = _previousCursorLock;
             Cursor.visible = _previousCursorVisible;
-            if (playCancelSound) SoundEffectsManager.PlayModeToggle(false);
             NetworkUI.HideModeHint();
         }
 

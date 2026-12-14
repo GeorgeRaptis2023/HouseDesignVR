@@ -241,10 +241,6 @@ public class SharedScenePins : NetworkBehaviour
         output.Sort(StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// Computes the upright floor-grounded spawn pose for a furniture catalog entry placed at a pin.
-    /// Non-floor pins project downward onto the floor beneath them when available.
-    /// </summary>
     public static void ComputeFurniturePose(
         FurnitureCatalog.Entry entry,
         Vector3 pinPosition,
@@ -271,10 +267,6 @@ public class SharedScenePins : NetworkBehaviour
         position.y = groundPoint.y - (center.y - half.y) + 0.03f;
     }
 
-    /// <summary>
-    /// Validates that a candidate furniture pose at a pin does not overlap walls, players, or
-    /// other furniture (while ignoring pin placeholder colliders).
-    /// </summary>
     public static bool IsFurniturePoseClear(
         FurnitureCatalog.Entry entry,
         Vector3 position,
@@ -303,9 +295,6 @@ public class SharedScenePins : NetworkBehaviour
         return true;
     }
 
-    /// <summary>
-    /// Raycasts against world geometry while ignoring ScenePinTarget selection colliders.
-    /// </summary>
     public static bool RaycastIgnoringPins(Ray ray, float maxDistance, int layerMask, out RaycastHit nearestHit)
     {
         nearestHit = default;
@@ -368,9 +357,6 @@ public class SharedScenePins : NetworkBehaviour
             next.SetPCHovered(true);
     }
 
-    /// <summary>
-    /// PC client assigns 1-7 furniture prefabs and an optional text note to a pin, auto-pinging VR.
-    /// </summary>
     public bool AssignPinContent(uint pinId, IReadOnlyList<string> prefabIds, string noteText, out string error)
     {
         error = string.Empty;
@@ -485,9 +471,6 @@ public class SharedScenePins : NetworkBehaviour
         _pins[index] = updated;
     }
 
-    /// <summary>
-    /// PC client updates or clears a pin's text note (works even on empty pins with 0 prefabs).
-    /// </summary>
     public bool UpdatePinNote(uint pinId, string noteText, out string error)
     {
         error = string.Empty;
@@ -524,32 +507,22 @@ public class SharedScenePins : NetworkBehaviour
         var updated = _pins[index];
         updated.NoteText = new FixedString128Bytes(cleanNote);
         updated.Revision++;
-        if (!string.IsNullOrEmpty(cleanNote)) updated.PingNonce++;
+        //if (!string.IsNullOrEmpty(cleanNote)) updated.PingNonce++;
         _pins[index] = updated;
     }
 
-    /// <summary>
-    /// VR client selects a furniture category on an empty pin, dynamically populating all items
-    /// of that category for the DDC pull-string.
-    /// </summary>
     public void RequestVRSelectCategory(uint pinId, uint expectedRevision, string category)
     {
         if (!IsSpawned || string.IsNullOrWhiteSpace(category)) return;
         SelectPinCategoryRpc(pinId, expectedRevision, new FixedString64Bytes(category.Trim()));
     }
 
-    /// <summary>
-    /// VR client deletes a pin (triggered by palm-up gesture on "None" in the empty-pin D-string).
-    /// </summary>
     public void RequestVRDeletePin(uint pinId)
     {
         if (!IsSpawned) return;
         DeletePinFromVRRpc(pinId);
     }
 
-    /// <summary>
-    /// PC client sends a visual pulse + spatial audio ping on an existing pin to draw VR attention.
-    /// </summary>
     public bool PingPin(uint pinId)
     {
         if (!IsSpawned || !IsClient || IsServer) return false;
@@ -571,9 +544,6 @@ public class SharedScenePins : NetworkBehaviour
         _pins[index] = updated;
     }
 
-    /// <summary>
-    /// PC client deletes an unwanted pin.
-    /// </summary>
     public bool DeletePin(uint pinId)
     {
         if (!IsSpawned || !IsClient || IsServer) return false;
@@ -590,12 +560,11 @@ public class SharedScenePins : NetworkBehaviour
         int index = FindPinIndex(pinId);
         if (index < 0) return;
 
+        Vector3 pos = _pins[index].Position;
         _pins.RemoveAt(index);
+        PinDeletedAudioRpc(pos);
     }
 
-    /// <summary>
-    /// VR client commits their DDC pull-string choice on a pin, converting it into real furniture.
-    /// </summary>
     public void RequestCommitPinSelection(uint pinId, uint expectedRevision, string prefabId, float worldYawDegrees, int finishIndex)
     {
         if (!IsSpawned || string.IsNullOrEmpty(prefabId)) return;
@@ -773,7 +742,9 @@ public class SharedScenePins : NetworkBehaviour
         if (index < 0) return;
 
         if (Vector3.Distance(client.PlayerObject.transform.position, _pins[index].Position) > _vrCommitReach) return;
+        Vector3 pos = _pins[index].Position;
         _pins.RemoveAt(index);
+        PinDeletedAudioRpc(pos);
     }
 
     private void SendCommitReply(ulong targetClientId, uint pinId, bool success, string message)
@@ -792,6 +763,12 @@ public class SharedScenePins : NetworkBehaviour
     private void PinSpawnedAudioRpc(Vector3 position)
     {
         SoundEffectsManager.PlayPlace(position);
+    }
+
+    [Rpc(SendTo.ClientsAndHost)]
+    private void PinDeletedAudioRpc(Vector3 position)
+    {
+        SoundEffectsManager.PlayPinDelete(position);
     }
 
     private int FindPinIndex(uint pinId)
@@ -848,7 +825,7 @@ public class SharedScenePins : NetworkBehaviour
                 target.ApplyRecord(pin, triggerPing: pinged);
                 if (pinged)
                 {
-                    SoundEffectsManager.PlayPinPlace(pin.Position);
+                    SoundEffectsManager.PlayPinPing(pin.Position);
                 }
             }
         }

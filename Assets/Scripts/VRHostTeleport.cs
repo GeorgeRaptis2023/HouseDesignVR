@@ -61,6 +61,7 @@ public class VRHostTeleport : NetworkBehaviour
 
     private InputAction _toggleConsentAction;
     private bool _toggleConsentPending;
+    private bool _suppressNextConsentOffSound;
 
     private readonly Collider[] _overlaps = new Collider[128];
     private Vector3 _pendingDestination;
@@ -170,6 +171,7 @@ public class VRHostTeleport : NetworkBehaviour
     private void OnDisable()
     {
         _toggleConsentPending = false;
+        _suppressNextConsentOffSound = false;
         _handRaiseTimer = 0f;
         _gestureLatched = false;
         _toggleConsentAction?.Disable();
@@ -179,6 +181,7 @@ public class VRHostTeleport : NetworkBehaviour
     public override void OnNetworkDespawn()
     {
         if (Instance == this) Instance = null;
+        _suppressNextConsentOffSound = false;
         _pickupConsentActive.OnValueChanged -= OnConsentChanged;
         _toggleConsentAction?.Disable();
         StopBlinkRoutine();
@@ -202,10 +205,13 @@ public class VRHostTeleport : NetworkBehaviour
 
     private void OnConsentChanged(bool previousValue, bool newValue)
     {
-        if (IsLocalVR)
+        if (!IsLocalVR) return;
+        if (!newValue && _suppressNextConsentOffSound)
         {
-            SoundEffectsManager.PlayModeToggle(newValue);
+            _suppressNextConsentOffSound = false;
+            return;
         }
+        SoundEffectsManager.PlayModeToggle(newValue);
     }
 
     private void Update()
@@ -528,14 +534,12 @@ public class VRHostTeleport : NetworkBehaviour
         }
 
         _deadline = 0;
+        _suppressNextConsentOffSound = true;
         _pickupConsentActive.Value = false;
         _isBeingCarried.Value = false;
 
         if (_networkTransform.AuthorityMode == NetworkTransform.AuthorityModes.Server)
             _networkTransform.Teleport(rootPosition, transform.rotation, transform.localScale);
-
-        if (!IsOwner)
-            SoundEffectsManager.PlayVRTeleport(rootPosition);
 
         ApplyOwnerRpc(rootPosition, requestId);
         PlayRemoteTeleportAudioRpc(rootPosition);

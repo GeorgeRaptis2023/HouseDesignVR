@@ -181,7 +181,8 @@ public class PCPinPopover : MonoBehaviour
         string error = "Pin no longer exists.";
         if (SharedScenePins.Instance != null && SharedScenePins.Instance.UpdatePinNote(_pinId, text, out error))
         {
-            SoundEffectsManager.PlayUIClick();
+            Vector3 pinPos = SharedScenePins.Instance.TryGetPin(_pinId, out var p) ? p.Position : Vector3.zero;
+            SoundEffectsManager.PlayNotePublished(pinPos);
             Close();
         }
         else
@@ -208,8 +209,6 @@ public class PCPinPopover : MonoBehaviour
     {
         if (SharedScenePins.Instance != null && SharedScenePins.Instance.PingPin(_pinId))
         {
-            Vector3 pinPos = SharedScenePins.Instance.TryGetPin(_pinId, out var p) ? p.Position : Vector3.zero;
-            SoundEffectsManager.PlayPinPing(pinPos);
             SetStatus("Pinged VR!", 1.8f);
         }
         _noteInput?.ActivateInputField();
@@ -219,9 +218,7 @@ public class PCPinPopover : MonoBehaviour
     {
         if (SharedScenePins.Instance != null)
         {
-            Vector3 pinPos = SharedScenePins.Instance.TryGetPin(_pinId, out var p) ? p.Position : Vector3.zero;
             SharedScenePins.Instance.DeletePin(_pinId);
-            SoundEffectsManager.PlayPinDelete(pinPos);
         }
         Close();
     }
@@ -275,14 +272,12 @@ public class PCPinPopover : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
         _canvasRect = root.GetComponent<RectTransform>();
 
-        // Transparent click-outside backdrop to dismiss cleanly.
         var backdrop = CreateImage("Backdrop", root.transform, null, new Color(0f, 0f, 0f, 0.01f), Image.Type.Simple, raycastTarget: true);
         StretchFull(backdrop.rectTransform);
         var backdropBtn = backdrop.gameObject.AddComponent<Button>();
         backdropBtn.transition = Selectable.Transition.None;
         backdropBtn.onClick.AddListener(() => Close());
 
-        // Compact Popover Card
         var border = CreateImage("PinPopoverBorder", root.transform, _roundedSprite, UITheme.ModalBorder, Image.Type.Sliced, raycastTarget: true);
         _cardRect = border.rectTransform;
         _cardRect.anchorMin = _cardRect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -292,7 +287,6 @@ public class PCPinPopover : MonoBehaviour
         var bg = CreateImage("PinPopoverBg", border.transform, _roundedSprite, UITheme.ModalBg, Image.Type.Sliced, raycastTarget: false);
         StretchFull(bg.rectTransform, 2f);
 
-        // Header Row
         var title = CreateLabel("Title", bg.transform, "PIN", 17f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft);
         title.characterSpacing = 2.5f;
         var titleRect = title.rectTransform;
@@ -308,7 +302,6 @@ public class PCPinPopover : MonoBehaviour
         subRect.anchoredPosition = new Vector2(-20f, -14f);
         subRect.sizeDelta = new Vector2(180f, 28f);
 
-        // Note Input Field
         var inputBg = CreateImage("NoteInputBox", bg.transform, _roundedSprite, UITheme.SurfaceLight, Image.Type.Sliced, raycastTarget: true);
         var inputRect = inputBg.rectTransform;
         inputRect.anchorMin = new Vector2(0f, 1f);
@@ -343,7 +336,6 @@ public class PCPinPopover : MonoBehaviour
         _noteInput.onSubmit.AddListener(_ => { if (_open) _submitPending = true; });
         _noteInput.onValueChanged.AddListener(_ => SoundEffectsManager.PlayTyping());
 
-        // Status line
         _statusLabel = CreateLabel("Status", bg.transform, string.Empty, 13f, FontStyles.Bold, UITheme.StatusWarning, TextAlignmentOptions.MidlineLeft);
         var statusRect = _statusLabel.rectTransform;
         statusRect.anchorMin = new Vector2(0f, 0f);
@@ -352,7 +344,6 @@ public class PCPinPopover : MonoBehaviour
         statusRect.offsetMin = new Vector2(20f, 64f);
         statusRect.offsetMax = new Vector2(-20f, 88f);
 
-        // Bottom Action Bar
         var row = new GameObject("ActionRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
         row.transform.SetParent(bg.transform, false);
         var rowRect = row.GetComponent<RectTransform>();

@@ -232,7 +232,7 @@ public class PCFurnitureMenu : NetworkBehaviour
                 if (SharedScenePins.Instance != null &&
                     SharedScenePins.Instance.AssignPinContent(_targetPinId.Value, _selected, noteText, out pinError))
                 {
-                    SoundEffectsManager.PlaySendToVR();
+                    // Το Ping VR SFX παίζει αυτόματα μέσω SharedScenePins.SyncViews
                     Close(playSound: false);
                 }
                 else
@@ -271,7 +271,6 @@ public class PCFurnitureMenu : NetworkBehaviour
 
         if (!_pinPopover.Open(pinId, pinWorldPos, pcCamera)) return false;
 
-        SoundEffectsManager.PlayMenuOpen();
         _cursorLock = Cursor.lockState;
         _cursorVisible = Cursor.visible;
         if (!_suppressed)
@@ -487,7 +486,7 @@ public class PCFurnitureMenu : NetworkBehaviour
     private void SelectCategory(string category)
     {
         _activeCategory = category;
-        SoundEffectsManager.PlayUIClick();
+        SoundEffectsManager.PlayCardToggle(true);
         UpdateCategoryTabVisuals();
         ApplyFilters();
         ClearUiSelection();
@@ -1023,7 +1022,6 @@ public class PCFurnitureMenu : NetworkBehaviour
             if (_open && _targetPinId.HasValue && SharedScenePins.Instance != null &&
                 SharedScenePins.Instance.PingPin(_targetPinId.Value))
             {
-                SoundEffectsManager.PlayUIClick();
                 SetStatusMessage("Pinged VR!", 2f);
             }
             ClearUiSelection();
@@ -1049,7 +1047,6 @@ public class PCFurnitureMenu : NetworkBehaviour
             if (_open && _targetPinId.HasValue && SharedScenePins.Instance != null)
             {
                 SharedScenePins.Instance.DeletePin(_targetPinId.Value);
-                SoundEffectsManager.PlayUIClick();
                 Close(playSound: false);
             }
         });

@@ -86,7 +86,7 @@ public class PCObjectGrabber : Unity.Netcode.NetworkBehaviour
                     ClearPinHover();
                     if (_furnitureMenu.OpenPinPopover(pinTarget.PinId, pinTarget.transform.position, _playerCamera))
                     {
-                        SoundEffectsManager.PlayUIClick();
+                    
                         return;
                     }
                 }
