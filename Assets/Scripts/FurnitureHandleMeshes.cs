@@ -3,7 +3,8 @@ using UnityEngine;
 
 /// <summary>
 /// Generates and caches procedural 3D meshes used by the VR pull-string widget:
-/// a beveled business card anchor, a smooth revolved teardrop handle, and a small separator sphere.
+/// a rounded beveled business card anchor, a smooth revolved teardrop handle,
+/// a recessed socket pad, and a small separator sphere.
 /// </summary>
 public static class FurnitureHandleMeshes
 {
@@ -33,64 +34,121 @@ public static class FurnitureHandleMeshes
     private static Mesh _anchorPadMesh;
 
     public static Mesh BusinessCardMesh => _businessCardMesh != null ? _businessCardMesh : (_businessCardMesh = CreateBusinessCardMesh());
-    public static Mesh DualCardMesh => _dualCardMesh != null ? _dualCardMesh : (_dualCardMesh = CreateBusinessCardMesh(DualCardWidth, DualCardHeight, CardThickness, 0.003f));
+    public static Mesh DualCardMesh => _dualCardMesh != null ? _dualCardMesh : (_dualCardMesh = CreateBusinessCardMesh(DualCardWidth, DualCardHeight, CardThickness, 0.003f, 0.016f));
     public static Mesh PlusCardMesh => _plusCardMesh != null ? _plusCardMesh : (_plusCardMesh = CreatePlusCardMesh());
-    public static Mesh MiniDisplayMesh => _miniDisplayMesh != null ? _miniDisplayMesh : (_miniDisplayMesh = CreateBusinessCardMesh(0.132f, 0.124f, 0.0025f, 0.0008f));
-    public static Mesh TeardropMesh => _teardropMesh != null ? _teardropMesh : (_teardropMesh = CreateTeardropMesh());
-    public static Mesh SeparatorSphereMesh => _separatorSphereMesh != null ? _separatorSphereMesh : (_separatorSphereMesh = CreateSphereMesh(SeparatorSphereRadius, 14, 10));
-    public static Mesh AnchorPadMesh => _anchorPadMesh != null ? _anchorPadMesh : (_anchorPadMesh = CreateAnchorPadMesh(0.022f, 0.003f, 20));
+    public static Mesh MiniDisplayMesh => _miniDisplayMesh != null ? _miniDisplayMesh : (_miniDisplayMesh = CreateBusinessCardMesh(0.132f, 0.124f, 0.0025f, 0.0008f, 0.009f));
+    public static Mesh TeardropMesh => _teardropMesh != null ? _teardropMesh : (_teardropMesh = CreateTeardropMesh(TeardropLength, TeardropMaxRadius, 32, 24));
+    public static Mesh SeparatorSphereMesh => _separatorSphereMesh != null ? _separatorSphereMesh : (_separatorSphereMesh = CreateSphereMesh(SeparatorSphereRadius, 16, 12));
+    public static Mesh AnchorPadMesh => _anchorPadMesh != null ? _anchorPadMesh : (_anchorPadMesh = CreateAnchorPadMesh(0.023f, 0.0034f, 28));
 
     /// <summary>
-    /// Creates a rectangular business-card mesh with beveled edges and crisp flat face normals.
+    /// Creates a rounded-corner business-card mesh with beveled edges and crisp flat face normals.
     /// Local axes: +X width, +Y height, -Z front face (facing the VR player when oriented with LookRotation(card - head)).
     /// </summary>
-    public static Mesh CreateBusinessCardMesh(float width = CardWidth, float height = CardHeight, float thickness = CardThickness, float bevel = 0.003f)
+    public static Mesh CreateBusinessCardMesh(
+        float width = CardWidth,
+        float height = CardHeight,
+        float thickness = CardThickness,
+        float bevel = 0.003f,
+        float cornerRadius = 0.016f,
+        int cornerSegments = 6)
     {
         float hx = width * 0.5f;
         float hy = height * 0.5f;
         float hz = thickness * 0.5f;
         float b = Mathf.Min(bevel, Mathf.Min(hx * 0.2f, Mathf.Min(hy * 0.2f, hz * 0.45f)));
-
-        float ix = hx - b;
-        float iy = hy - b;
         float iz = hz - b;
 
-        // Four corner loop rings along Z: front face (-hz), front shoulder (-iz), back shoulder (+iz), back face (+hz)
-        Vector3[] fInner =
+        float rOuter = Mathf.Clamp(cornerRadius, b + 0.001f, Mathf.Min(hx, hy) * 0.48f);
+        float rInner = Mathf.Max(0.0005f, rOuter - b);
+        int segs = Mathf.Max(2, cornerSegments);
+
+        int ringCount = 4 * (segs + 1);
+        var fInner = new Vector3[ringCount];
+        var fOuter = new Vector3[ringCount];
+        var bOuter = new Vector3[ringCount];
+        var bInner = new Vector3[ringCount];
+
+        float cx = hx - rOuter;
+        float cy = hy - rOuter;
+        Vector2[] centers =
         {
-            new Vector3(-ix, -iy, -hz), new Vector3(ix, -iy, -hz),
-            new Vector3(ix,  iy, -hz),  new Vector3(-ix, iy, -hz)
-        };
-        Vector3[] fOuter =
-        {
-            new Vector3(-hx, -hy, -iz), new Vector3(hx, -hy, -iz),
-            new Vector3(hx,  hy, -iz),  new Vector3(-hx, hy, -iz)
-        };
-        Vector3[] bOuter =
-        {
-            new Vector3(-hx, -hy,  iz), new Vector3(hx, -hy,  iz),
-            new Vector3(hx,  hy,  iz),  new Vector3(-hx, hy,  iz)
-        };
-        Vector3[] bInner =
-        {
-            new Vector3(-ix, -iy,  hz), new Vector3(ix, -iy,  hz),
-            new Vector3(ix,  iy,  hz),  new Vector3(-ix, iy,  hz)
+            new Vector2( cx, -cy), // Bottom-Right (-90° .. 0°)
+            new Vector2( cx,  cy), // Top-Right    (  0° .. 90°)
+            new Vector2(-cx,  cy), // Top-Left     ( 90° .. 180°)
+            new Vector2(-cx, -cy)  // Bottom-Left  (180° .. 270°)
         };
 
-        var verts = new List<Vector3>(120);
-        var norms = new List<Vector3>(120);
-        var uvs = new List<Vector2>(120);
-        var tris = new List<int>(180);
+        int idx = 0;
+        for (int c = 0; c < 4; c++)
+        {
+            float startAngle = (-90f + c * 90f) * Mathf.Deg2Rad;
+            for (int s = 0; s <= segs; s++)
+            {
+                float a = startAngle + ((float)s / segs) * (Mathf.PI * 0.5f);
+                float cosA = Mathf.Cos(a);
+                float sinA = Mathf.Sin(a);
+
+                float ox = centers[c].x + cosA * rOuter;
+                float oy = centers[c].y + sinA * rOuter;
+                float ix = centers[c].x + cosA * rInner;
+                float iy = centers[c].y + sinA * rInner;
+
+                fInner[idx] = new Vector3(ix, iy, -hz);
+                fOuter[idx] = new Vector3(ox, oy, -iz);
+                bOuter[idx] = new Vector3(ox, oy, iz);
+                bInner[idx] = new Vector3(ix, iy, hz);
+                idx++;
+            }
+        }
+
+        var verts = new List<Vector3>(ringCount * 14);
+        var norms = new List<Vector3>(ringCount * 14);
+        var uvs = new List<Vector2>(ringCount * 14);
+        var tris = new List<int>(ringCount * 24);
 
         // Front flat face (-Z normal)
-        AddQuad(verts, norms, uvs, tris, fInner[0], fInner[3], fInner[2], fInner[1]);
-        // Back flat face (+Z normal)
-        AddQuad(verts, norms, uvs, tris, bInner[0], bInner[1], bInner[2], bInner[3]);
-
-        // Front bevels, side rim, and back bevels around all 4 edges
-        for (int i = 0; i < 4; i++)
+        int frontCenter = verts.Count;
+        verts.Add(new Vector3(0f, 0f, -hz));
+        norms.Add(Vector3.back);
+        uvs.Add(new Vector2(0.5f, 0.5f));
+        for (int i = 0; i < ringCount; i++)
         {
-            int next = (i + 1) % 4;
+            verts.Add(fInner[i]);
+            norms.Add(Vector3.back);
+            uvs.Add(new Vector2(fInner[i].x / width + 0.5f, fInner[i].y / height + 0.5f));
+        }
+        for (int i = 0; i < ringCount; i++)
+        {
+            int next = (i + 1) % ringCount;
+            tris.Add(frontCenter);
+            tris.Add(frontCenter + 1 + next);
+            tris.Add(frontCenter + 1 + i);
+        }
+
+        // Back flat face (+Z normal)
+        int backCenter = verts.Count;
+        verts.Add(new Vector3(0f, 0f, hz));
+        norms.Add(Vector3.forward);
+        uvs.Add(new Vector2(0.5f, 0.5f));
+        for (int i = 0; i < ringCount; i++)
+        {
+            verts.Add(bInner[i]);
+            norms.Add(Vector3.forward);
+            uvs.Add(new Vector2(bInner[i].x / width + 0.5f, bInner[i].y / height + 0.5f));
+        }
+        for (int i = 0; i < ringCount; i++)
+        {
+            int next = (i + 1) % ringCount;
+            tris.Add(backCenter);
+            tris.Add(backCenter + 1 + i);
+            tris.Add(backCenter + 1 + next);
+        }
+
+        // Front bevels, side rim, and back bevels around the rounded perimeter
+        for (int i = 0; i < ringCount; i++)
+        {
+            int next = (i + 1) % ringCount;
             AddQuad(verts, norms, uvs, tris, fOuter[i], fInner[i], fInner[next], fOuter[next]);
             AddQuad(verts, norms, uvs, tris, bOuter[i], fOuter[i], fOuter[next], bOuter[next]);
             AddQuad(verts, norms, uvs, tris, bInner[i], bOuter[i], bOuter[next], bInner[next]);
@@ -127,14 +185,12 @@ public static class FurnitureHandleMeshes
         var uvs = new List<Vector2>(120);
         var tris = new List<int>(180);
 
-        // 5 non-overlapping front (-hz) and back (+hz) rectangles
-        AddAxisRectPair(verts, norms, uvs, tris, -cx, cx, -cy, cy, hz); // Center
-        AddAxisRectPair(verts, norms, uvs, tris, -cx, cx, cy, hy, hz);  // Top arm
-        AddAxisRectPair(verts, norms, uvs, tris, -cx, cx, -hy, -cy, hz);// Bottom arm
-        AddAxisRectPair(verts, norms, uvs, tris, -hx, -cx, -cy, cy, hz);// Left arm
-        AddAxisRectPair(verts, norms, uvs, tris, cx, hx, -cy, cy, hz);  // Right arm
+        AddAxisRectPair(verts, norms, uvs, tris, -cx, cx, -cy, cy, hz);
+        AddAxisRectPair(verts, norms, uvs, tris, -cx, cx, cy, hy, hz);
+        AddAxisRectPair(verts, norms, uvs, tris, -cx, cx, -hy, -cy, hz);
+        AddAxisRectPair(verts, norms, uvs, tris, -hx, -cx, -cy, cy, hz);
+        AddAxisRectPair(verts, norms, uvs, tris, cx, hx, -cy, cy, hz);
 
-        // 12 perimeter edges in clockwise order viewed from -Z (front)
         Vector2[] outline =
         {
             new Vector2(-cx,  hy), new Vector2( cx,  hy),
@@ -150,8 +206,8 @@ public static class FurnitureHandleMeshes
             Vector2 p0 = outline[i];
             Vector2 p1 = outline[(i + 1) % outline.Length];
             Vector3 f0 = new Vector3(p0.x, p0.y, -hz);
-            Vector3 b0 = new Vector3(p0.x, p0.y,  hz);
-            Vector3 b1 = new Vector3(p1.x, p1.y,  hz);
+            Vector3 b0 = new Vector3(p0.x, p0.y, hz);
+            Vector3 b1 = new Vector3(p1.x, p1.y, hz);
             Vector3 f1 = new Vector3(p1.x, p1.y, -hz);
             AddQuad(verts, norms, uvs, tris, f0, b0, b1, f1);
         }
@@ -168,11 +224,9 @@ public static class FurnitureHandleMeshes
     private static void AddAxisRectPair(List<Vector3> verts, List<Vector3> norms, List<Vector2> uvs, List<int> tris,
         float x0, float x1, float y0, float y1, float hz)
     {
-        // Front face (-Z outward)
         AddQuad(verts, norms, uvs, tris,
             new Vector3(x0, y0, -hz), new Vector3(x0, y1, -hz),
             new Vector3(x1, y1, -hz), new Vector3(x1, y0, -hz));
-        // Back face (+Z outward)
         AddQuad(verts, norms, uvs, tris,
             new Vector3(x0, y0, hz), new Vector3(x1, y0, hz),
             new Vector3(x1, y1, hz), new Vector3(x0, y1, hz));
@@ -184,13 +238,12 @@ public static class FurnitureHandleMeshes
     /// </summary>
     public static Mesh CreateTeardropMesh(float length = TeardropLength, float maxRadius = TeardropMaxRadius, int radialSegments = 24, int heightSegments = 20)
     {
-        const float peakProfile = 0.76980036f; // max of sin(t)*sin(t/2) at cos(t) = -1/3
+        const float peakProfile = 0.76980036f;
 
         var verts = new List<Vector3>();
         var uvs = new List<Vector2>();
         var tris = new List<int>();
 
-        // Ring 0 is the pointed tip at z = 0; Ring heightSegments is the rounded bulb apex at z = length.
         for (int h = 0; h <= heightSegments; h++)
         {
             float v = (float)h / heightSegments;
@@ -220,7 +273,6 @@ public static class FurnitureHandleMeshes
                 int c = rowB + s;
                 int d = rowB + s + 1;
 
-                // Outward-facing winding for Unity left-handed coordinates (+Z axis)
                 if (h > 0)
                 {
                     tris.Add(a);
@@ -242,14 +294,12 @@ public static class FurnitureHandleMeshes
         mesh.SetTriangles(tris, 0);
         mesh.RecalculateNormals();
 
-        // Enforce clean axial normals at the tip (-Z) and bulb apex (+Z) so lighting has no pole artifacts.
         var normals = mesh.normals;
         for (int s = 0; s <= radialSegments; s++)
         {
             normals[s] = Vector3.back;
             normals[heightSegments * stride + s] = Vector3.forward;
         }
-        // Weld seam normals so u=0 and u=1 match seamlessly.
         for (int h = 1; h < heightSegments; h++)
         {
             int first = h * stride;
@@ -331,21 +381,30 @@ public static class FurnitureHandleMeshes
     }
 
     /// <summary>
-    /// Creates a thin circular anchor disc sitting on the front (-Z) face of the card beneath the teardrop.
+    /// Creates a beveled recessed socket ring sitting on the front (-Z) face of the card beneath the teardrop.
     /// </summary>
-    public static Mesh CreateAnchorPadMesh(float radius, float depth, int segments = 20)
+    public static Mesh CreateAnchorPadMesh(float radius, float depth, int segments = 28)
     {
         var verts = new List<Vector3>();
         var norms = new List<Vector3>();
         var uvs = new List<Vector2>();
         var tris = new List<int>();
 
-        float zFront = -depth;
-        float zBack = 0f;
+        // Revolved cross-section from recessed center out to the raised beveled bezel and back rim
+        Vector2[] profile =
+        {
+            new Vector2(radius * 0.40f, -depth * 0.25f), // Recessed inner floor edge
+            new Vector2(radius * 0.58f, -depth),         // Inner chamfer up to bezel
+            new Vector2(radius * 0.84f, -depth),         // Raised bezel top
+            new Vector2(radius,         -depth * 0.55f), // Outer chamfer down
+            new Vector2(radius,          0f)             // Flush base on card face
+        };
 
-        // Front cap (-Z normal)
+        // Recessed center cap (-Z normal)
         int centerIndex = verts.Count;
-        verts.Add(new Vector3(0f, 0f, zFront));
+        float floorZ = profile[0].y;
+        float floorR = profile[0].x;
+        verts.Add(new Vector3(0f, 0f, floorZ));
         norms.Add(Vector3.back);
         uvs.Add(new Vector2(0.5f, 0.5f));
 
@@ -354,11 +413,10 @@ public static class FurnitureHandleMeshes
             float a = (float)i / segments * Mathf.PI * 2f;
             float cx = Mathf.Cos(a);
             float sy = Mathf.Sin(a);
-            verts.Add(new Vector3(cx * radius, sy * radius, zFront));
+            verts.Add(new Vector3(cx * floorR, sy * floorR, floorZ));
             norms.Add(Vector3.back);
-            uvs.Add(new Vector2(0.5f + cx * 0.5f, 0.5f + sy * 0.5f));
+            uvs.Add(new Vector2(0.5f + cx * 0.2f, 0.5f + sy * 0.2f));
         }
-
         for (int i = 0; i < segments; i++)
         {
             tris.Add(centerIndex);
@@ -366,16 +424,25 @@ public static class FurnitureHandleMeshes
             tris.Add(centerIndex + 1 + i);
         }
 
-        // Side rim
-        for (int i = 0; i < segments; i++)
+        // Revolved bevel & bezel strips
+        for (int p = 0; p < profile.Length - 1; p++)
         {
-            float a0 = (float)i / segments * Mathf.PI * 2f;
-            float a1 = (float)(i + 1) / segments * Mathf.PI * 2f;
-            Vector3 p0F = new Vector3(Mathf.Cos(a0) * radius, Mathf.Sin(a0) * radius, zFront);
-            Vector3 p1F = new Vector3(Mathf.Cos(a1) * radius, Mathf.Sin(a1) * radius, zFront);
-            Vector3 p0B = new Vector3(p0F.x, p0F.y, zBack);
-            Vector3 p1B = new Vector3(p1F.x, p1F.y, zBack);
-            AddQuad(verts, norms, uvs, tris, p0F, p1F, p1B, p0B);
+            float r0 = profile[p].x;
+            float z0 = profile[p].y;
+            float r1 = profile[p + 1].x;
+            float z1 = profile[p + 1].y;
+
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = (float)i / segments * Mathf.PI * 2f;
+                float a1 = (float)(i + 1) / segments * Mathf.PI * 2f;
+
+                Vector3 p0 = new Vector3(Mathf.Cos(a0) * r0, Mathf.Sin(a0) * r0, z0);
+                Vector3 p1 = new Vector3(Mathf.Cos(a1) * r0, Mathf.Sin(a1) * r0, z0);
+                Vector3 q1 = new Vector3(Mathf.Cos(a1) * r1, Mathf.Sin(a1) * r1, z1);
+                Vector3 q0 = new Vector3(Mathf.Cos(a0) * r1, Mathf.Sin(a0) * r1, z1);
+                AddQuad(verts, norms, uvs, tris, p0, p1, q1, q0);
+            }
         }
 
         var mesh = new Mesh { name = "FurnitureAnchorPad" };

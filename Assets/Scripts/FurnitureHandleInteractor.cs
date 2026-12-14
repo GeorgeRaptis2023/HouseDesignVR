@@ -4,9 +4,7 @@ using UnityEngine;
 /// <summary>
 /// VR-only pull-string customization showcase controller.
 /// Point right controller at customizable furniture within 5m and press Right B to spawn the card.
-/// While open, Right Trigger cycles forward and Left Trigger cycles backward through all 10 iterations:
-/// 1. D, 2. C, 3. DDD (Prototype 1 Dots), 4. DDD (Prototype 2 Protractor),
-/// 5. DD, 6. DC, 7. CDD, 8. CD, 9. Dual Card [DDD | Display | CD], 10. Plus (+) Card [3D + C].
+/// While open, Right Trigger cycles forward and Left Trigger cycles backward through all 12 iterations.
 /// Single-pull only: grabbing one teardrop with Right Grip activates its string/arcs and shows only
 /// that tear's live info on the screen; rotating the right wrist to see your palm turns red and cancels.
 /// </summary>
@@ -122,7 +120,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     private const int IterationCount = 12;
     private const int MaxTearSlots = 4;
-    private const int ArcSegments = 32;
+    private const int ArcSegments = 64;
     private static readonly float[] LengthSnapRotationOptions = { -90f, -45f, 45f, 90f, 180f };
 
     private UnityEngine.InputSystem.InputAction _spawnButton;
@@ -139,8 +137,9 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     private NetworkFurnitureCustomizer _target;
 
-    // Standalone CCC (Hue / Saturation / Luminance) proof-of-concept state (no furniture target)
+    // Standalone CCC (Hue / Saturation / Luminance) state — also sets the active knob/string accent color
     private bool _cccColorMode;
+    private bool _hasCustomCccColor;
     private float _savedHue = 200f;
     private float _savedSat = 0.75f;
     private float _savedLum = 0.50f;
@@ -236,10 +235,12 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private TMPro.TextMeshPro _miniDisplayTitle;
     private TMPro.TextMeshPro _miniDisplayValue;
     private readonly List<TearSlot> _slots = new List<TearSlot>();
+    private readonly List<MeshRenderer> _padRenderers = new List<MeshRenderer>();
     private int _activeSlotCount;
 
-    // Shared active string, floating continuous readout, length markers, and X/Y arcs
+    // Shared active string, halo, floating continuous readout, length markers, and X/Y arcs
     private LineRenderer _stringRenderer;
+    private LineRenderer _stringHaloRenderer;
     private TMPro.TextMeshPro _continuousLabel;
     private readonly List<GameObject> _lengthSpheres = new List<GameObject>();
     private readonly List<MeshRenderer> _lengthSphereRenderers = new List<MeshRenderer>();
@@ -260,27 +261,55 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     private Material _runtimeLitMat;
     private Material _runtimeUnlitMat;
+    private Material _runtimeLineMat;
     private MaterialPropertyBlock _propBlock;
 
-    private static readonly Color CardSurfaceColor = new Color(0.94f, 0.96f, 0.98f, 1f);
-    private static readonly Color AnchorPadColor = new Color(0.24f, 0.29f, 0.36f, 1f);
-    private static readonly Color DisplayNormalBg = new Color(0.08f, 0.11f, 0.16f, 1f);
-    private static readonly Color DisplayLockedBg = new Color(0.14f, 0.16f, 0.20f, 1f);
-    private static readonly Color DisplayCancelBg = new Color(0.32f, 0.06f, 0.08f, 1f);
-    private static readonly Color DisplayWarningBg = new Color(0.34f, 0.17f, 0.04f, 1f);
-    private static readonly Color TeardropDiscreteColor = new Color(0.16f, 0.66f, 0.88f, 1f);
-    private static readonly Color TeardropContinuousColor = new Color(0.26f, 0.78f, 0.54f, 1f);
-    private static readonly Color TeardropActiveColor = new Color(0.24f, 0.86f, 1f, 1f);
-    private static readonly Color TeardropDimColor = new Color(0.36f, 0.44f, 0.52f, 1f);
-    private static readonly Color TeardropBoundColor = new Color(0.98f, 0.86f, 0.32f, 1f);
-    private static readonly Color TeardropCancelColor = new Color(0.94f, 0.16f, 0.16f, 1f);
-    private static readonly Color TeardropWarningColor = new Color(0.96f, 0.56f, 0.12f, 1f);
-    private static readonly Color StringDeadzoneColor = new Color(0.75f, 0.80f, 0.86f, 1f);
-    private static readonly Color StringSelectingColor = new Color(0.18f, 0.80f, 0.96f, 1f);
-    private static readonly Color StringBoundColor = new Color(0.98f, 0.86f, 0.32f, 1f);
-    private static readonly Color StringRedColor = new Color(0.96f, 0.14f, 0.14f, 1f);
-    private static readonly Color XArcColor = new Color(0.84f, 0.44f, 0.98f, 1f);
-    private static readonly Color YArcColor = new Color(0.30f, 0.92f, 0.62f, 1f);
+    private Texture2D _labelPillTex;
+    private Sprite _labelPillSprite;
+    private readonly Dictionary<TMPro.TextMeshPro, SpriteRenderer> _labelPills = new Dictionary<TMPro.TextMeshPro, SpriteRenderer>();
+    private GameObject _xArcPointerBead;
+    private MeshRenderer _xArcPointerBeadRenderer;
+    private GameObject _yArcPointerBead;
+    private MeshRenderer _yArcPointerBeadRenderer;
+    private Gradient _cccHueGradient;
+    private Gradient _cccLumGradient;
+
+    // Vanilla Custard Card Body + Dark Typography + Knob-Matched String Gradient
+    private static readonly Color CardSurfaceColor = new Color(0.92f, 0.89f, 0.72f, 1f);        // Vanilla Custard
+    private static readonly Color AnchorPadColor = new Color(0.03f, 0.16f, 0.25f, 1f);          // Deep Space Blue socket
+    private static readonly Color DisplayNormalBg = new Color(0.97f, 0.95f, 0.86f, 1f);         // Light Warm Custard screen
+    private static readonly Color DisplayLockedBg = new Color(0.84f, 0.81f, 0.68f, 1f);         // Muted Custard
+    private static readonly Color DisplayCancelBg = new Color(0.36f, 0.06f, 0.07f, 1f);         // Dark Flag Red
+    private static readonly Color DisplayWarningBg = new Color(0.38f, 0.19f, 0.03f, 1f);
+    private static readonly Color DisplayTitleColor = new Color(0.76f, 0.34f, 0.02f, 1f);       // Warm Amber-Brown
+    private static readonly Color DisplayTextColor = new Color(0.02f, 0.16f, 0.25f, 1f);        // Deep Space Blue
+    private static readonly Color DisplayActiveTextColor = new Color(0.01f, 0.10f, 0.16f, 1f);  // Deep Navy
+    private static readonly Color TeardropDiscreteColor = new Color(0.03f, 0.16f, 0.25f, 1f);   // Deep Space Blue knob
+    private static readonly Color TeardropContinuousColor = new Color(0.95f, 0.62f, 0.12f, 1f); // Rich Gold knob
+    private static readonly Color TeardropActiveColor = new Color(0.99f, 0.75f, 0.29f, 1f);     // Sunflower Gold
+    private static readonly Color TeardropDimColor = new Color(0.45f, 0.50f, 0.54f, 1f);
+    private static readonly Color TeardropBoundColor = new Color(0.97f, 0.50f, 0.00f, 1f);
+    private static readonly Color TeardropCancelColor = new Color(0.84f, 0.16f, 0.16f, 1f);     // Flag Red
+    private static readonly Color TeardropWarningColor = new Color(0.97f, 0.50f, 0.00f, 1f);
+    private static readonly Color StringRedColor = new Color(0.90f, 0.18f, 0.18f, 1f);
+    private static readonly Color XArcColor = new Color(0.99f, 0.75f, 0.29f, 1f);               // Sunflower Gold
+    private static readonly Color YArcColor = new Color(0.92f, 0.89f, 0.72f, 1f);               // Vanilla Custard
+    private static readonly Color LabelPillNormalBg = new Color(0.02f, 0.13f, 0.21f, 0.88f);
+    private static readonly Color LabelPillActiveBg = new Color(0.04f, 0.22f, 0.34f, 0.96f);
+    private static readonly Color LabelPillRedBg = new Color(0.36f, 0.06f, 0.07f, 0.94f);
+
+    private Color GetPreferredKnobColor(Color fallback) =>
+        _hasCustomCccColor ? PullStringEvaluator.HslToRgb(_savedHue, _savedSat, _savedLum) : fallback;
+
+    private void ApplyPadColors(Color? overrideColor = null)
+    {
+        Color padCol = overrideColor ?? GetPreferredKnobColor(AnchorPadColor);
+        float emission = (_hasCustomCccColor || overrideColor.HasValue) ? 0.12f : 0f;
+        for (int i = 0; i < _padRenderers.Count; i++)
+        {
+            SetRendererColor(_padRenderers[i], padCol, emission);
+        }
+    }
 
     private bool LocalVR => IsSpawned && IsOwner && OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId;
     private bool UseProtractorDisplay => _iteration != ShowcaseIteration.DDD_Prototype1;
@@ -546,7 +575,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         _cardReceded = false;
         _cardGliding = false;
 
-        // Default 0° yaw faces the VR player smoothly so X-axis rotation is intuitive.
         Vector3 toHead = _camera.transform.position - pinTarget.Record.Position;
         toHead.y = 0f;
         _pinBaseYaw = toHead.sqrMagnitude > 0.001f ? Quaternion.LookRotation(toHead.normalized, Vector3.up).eulerAngles.y : 0f;
@@ -735,7 +763,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     }
 
     // -------------------------------------------------------------------------
-    // 10-ITERATION SHOWCASE CONFIGURATION
+    // 12-ITERATION SHOWCASE CONFIGURATION
     // -------------------------------------------------------------------------
 
     private void ApplyCurrentIterationLayout(bool smoothReturnIfReceded)
@@ -750,7 +778,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         GetIterationDefinition(_iteration, out layout, out slotCount, out TearSpec s0, out TearSpec s1, out TearSpec s2, out TearSpec s3);
         _activeSlotCount = slotCount;
 
-        // Swap card body mesh and position mini display (Left on Standard, Center on Dual & Plus)
         _cardBodyFilter.sharedMesh = layout == CardLayoutKind.Dual ? FurnitureHandleMeshes.DualCardMesh
             : layout == CardLayoutKind.Plus ? FurnitureHandleMeshes.PlusCardMesh
             : FurnitureHandleMeshes.BusinessCardMesh;
@@ -887,7 +914,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         for (int i = 0; i < _rightModels.Count && _linearModels.Count < 5; i++) _linearModels.Add(_rightModels[i]);
         for (int i = 0; i < _leftModels.Count && _linearModels.Count < 5; i++) _linearModels.Add(_leftModels[i]);
 
-        // Cone models: up to 5 non-current models from the same category
         for (int i = 0; i < _rightModels.Count && _coneModels.Count < 5; i++) _coneModels.Add(_rightModels[i]);
         for (int i = 0; i < _leftModels.Count && _coneModels.Count < 5; i++) _coneModels.Add(_leftModels[i]);
 
@@ -908,7 +934,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         if (!IsCardOpen || IsInteractorBusy()) return;
         if (_pinMode && (_pinCommitWaiting || (_pinPrefabs.Count == 0 && _pinCategories.Count == 0))) return;
 
-        // Pick closest teardrop within direct hand proximity, falling back to short controller raycast
         int pickedSlot = -1;
         float bestDist = _directGrabRadius;
         for (int i = 0; i < _activeSlotCount; i++)
@@ -1005,7 +1030,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             return;
         }
 
-        // Dim all inactive tears on multi-tear cards (strictly single-pull)
         for (int i = 0; i < _activeSlotCount; i++)
         {
             if (i != _activeSlotIndex) SetRendererColor(_slots[i].TeardropRenderer, TeardropDimColor);
@@ -1034,7 +1058,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         }
         else
         {
-            // Grabbing a discrete tear while card was receded for a continuous tear: smoothly glide card back forward!
             if (_cardReceded)
             {
                 for (int i = 0; i < _activeSlotCount; i++) _slots[i].IsSuspended = false;
@@ -1065,7 +1088,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         _cardRoot.transform.position = Vector3.Lerp(_cardGlideStartPos, _cardGlideTargetPos, eased);
         if (t >= 1f) _cardGliding = false;
 
-        // Keep any parked non-active teardrops attached to their pads while gliding
         for (int i = 0; i < _activeSlotCount; i++)
         {
             if (i == _activeSlotIndex && _pulling) continue;
@@ -1074,7 +1096,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     }
 
     // -------------------------------------------------------------------------
-    // UNIFIED ACTIVE PULL EVALUATION & RENDERING (ALL 10 ITERATIONS)
+    // UNIFIED ACTIVE PULL EVALUATION & RENDERING (ALL 12 ITERATIONS)
     // -------------------------------------------------------------------------
 
     private void UpdateActivePull()
@@ -1128,7 +1150,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             }
         }
 
-        // --- B. Evaluate X & Y Angular Axes (active once length is past deadzone / continuous) ---
+        // --- B. Evaluate X & Y Angular Axes ---
         bool anglesActive = lengthSelecting && !isInvalid;
         Vector3 delta = handTargetPos - evalAnchor;
         float localX = Vector3.Dot(delta, cardRight);
@@ -1184,32 +1206,25 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         }
 
         bool lengthRed = _cancelArmed || IsAxisBlocked(spec.LengthAxis);
+        Color customCol = PullStringEvaluator.HslToRgb(_savedHue, _savedSat, _savedLum);
+        Color activeKnob = _hasCustomCccColor ? customCol : TeardropActiveColor;
+        Color idleKnob = _hasCustomCccColor ? Color.Lerp(customCol, new Color(0.55f, 0.58f, 0.62f, 1f), 0.25f) : TeardropDiscreteColor;
+
         Color dropColor = _cancelArmed ? TeardropCancelColor
             : isInvalid ? TeardropWarningColor
             : (spec.IsContinuousLength && _lastContinuousLenEval.BoundState != PullBoundState.InRange && !lengthRed) ? TeardropBoundColor
             : lengthRed ? TeardropCancelColor
-            : lengthSelecting ? TeardropActiveColor
-            : TeardropDiscreteColor;
-        SetRendererColor(slot.TeardropRenderer, dropColor);
+            : lengthSelecting ? activeKnob
+            : idleKnob;
+        SetRendererColor(slot.TeardropRenderer, dropColor, lengthSelecting || lengthRed ? 0.32f : 0.14f);
 
-        // --- E. Render Main Pull String ---
+        // --- E. Render Main Pull String + Halo (Light -> Knob Color) ---
         Vector3 stringVec = visualTipPos - visualAnchor;
         float stringLen = stringVec.magnitude;
         bool showString = stringLen > 0.005f && !isInvalid;
-        _stringRenderer.enabled = showString;
-        if (showString)
-        {
-            _stringRenderer.SetPosition(0, visualAnchor);
-            _stringRenderer.SetPosition(1, visualTipPos);
-            _stringRenderer.widthMultiplier = Mathf.Max(0.003f, 0.008f / (1f + stringLen * 0.55f));
-            Color ropeColor = lengthRed ? StringRedColor
-                : (spec.IsContinuousLength && _lastContinuousLenEval.BoundState != PullBoundState.InRange) ? StringBoundColor
-                : lengthSelecting ? StringSelectingColor
-                : StringDeadzoneColor;
-            SetRendererColor(_stringRenderer, ropeColor);
-        }
+        SetPullStringVisual(visualAnchor, visualTipPos, stringLen, dropColor, showString);
 
-        // --- F. Length Markers (Continuous Floating Label OR Discrete Ticks/Spheres) ---
+        // --- F. Length Markers ---
         Vector3 pullDir = showString ? stringVec / stringLen : cardOutward;
         if (spec.IsContinuousLength)
         {
@@ -1225,12 +1240,12 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 _lastDiscreteLenEval.ReachedRegionCount, _lastDiscreteLenEval.ActiveRegion, lengthRed, UseProtractorDisplay);
         }
 
-        // --- G. Radial X & Y Protractor Arcs (with per-axis red blocking) ---
+        // --- G. Radial X & Y Protractor Arcs ---
         bool useProtractor = UseProtractorDisplay;
         float arcRadius = useProtractor ? _fixedArcRadius : Mathf.Clamp(stringLen, _minArcRadius, _maxArcRadius);
         UpdateRadialArcs(spec, visualAnchor, cardRight, cardUp, cardOutward, arcRadius, showString && anglesActive, useProtractor);
 
-        // --- H. Screen Display (shows ONLY this active tear's live info!) ---
+        // --- H. Screen Display ---
         UpdateActiveMiniDisplay(slot, isInvalid, lengthSelecting);
     }
 
@@ -1298,49 +1313,49 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         switch (axis)
         {
             case AxisBinding.DiscreteModel:
-            {
-                var eval = PullStringEvaluator.EvaluateAxisAngle(localAxisCoord, localOut, _leftModels.Count, _rightModels.Count, _angleCenterHalfBand);
-                if (isYAxis) _lastYDiscreteEval = eval; else _lastXDiscreteEval = eval;
-                _liveModelEntry = ResolveModelFromStep(eval.StepOffset);
-                break;
-            }
+                {
+                    var eval = PullStringEvaluator.EvaluateAxisAngle(localAxisCoord, localOut, _leftModels.Count, _rightModels.Count, _angleCenterHalfBand);
+                    if (isYAxis) _lastYDiscreteEval = eval; else _lastXDiscreteEval = eval;
+                    _liveModelEntry = ResolveModelFromStep(eval.StepOffset);
+                    break;
+                }
             case AxisBinding.DiscreteModelCone:
-            {
-                var eval = PullStringEvaluator.EvaluateConeAngle(cardOutward, pullDir3D, _coneModels.Count, _coneCenterDeadzone);
-                _lastXDiscreteEval = eval;
-                _liveModelEntry = eval.StepOffset > 0 && eval.StepOffset <= _coneModels.Count ? _coneModels[eval.StepOffset - 1] : null;
-                break;
-            }
+                {
+                    var eval = PullStringEvaluator.EvaluateConeAngle(cardOutward, pullDir3D, _coneModels.Count, _coneCenterDeadzone);
+                    _lastXDiscreteEval = eval;
+                    _liveModelEntry = eval.StepOffset > 0 && eval.StepOffset <= _coneModels.Count ? _coneModels[eval.StepOffset - 1] : null;
+                    break;
+                }
             case AxisBinding.DiscreteTint:
-            {
-                var eval = PullStringEvaluator.EvaluateAxisAngle(localAxisCoord, localOut, _leftTints.Count, _rightTints.Count, _angleCenterHalfBand);
-                if (isYAxis) _lastYDiscreteEval = eval; else _lastXDiscreteEval = eval;
-                int tint = ResolveTintFromStep(eval.StepOffset);
-                if (tint >= 0) _liveTint = tint;
-                break;
-            }
+                {
+                    var eval = PullStringEvaluator.EvaluateAxisAngle(localAxisCoord, localOut, _leftTints.Count, _rightTints.Count, _angleCenterHalfBand);
+                    if (isYAxis) _lastYDiscreteEval = eval; else _lastXDiscreteEval = eval;
+                    int tint = ResolveTintFromStep(eval.StepOffset);
+                    if (tint >= 0) _liveTint = tint;
+                    break;
+                }
             case AxisBinding.DiscreteTintCone:
-            {
-                var eval = PullStringEvaluator.EvaluateConeAngle(cardOutward, pullDir3D, _coneTints.Count, _coneCenterDeadzone);
-                _lastXDiscreteEval = eval;
-                if (eval.StepOffset > 0 && eval.StepOffset <= _coneTints.Count) _liveTint = _coneTints[eval.StepOffset - 1];
-                break;
-            }
+                {
+                    var eval = PullStringEvaluator.EvaluateConeAngle(cardOutward, pullDir3D, _coneTints.Count, _coneCenterDeadzone);
+                    _lastXDiscreteEval = eval;
+                    if (eval.StepOffset > 0 && eval.StepOffset <= _coneTints.Count) _liveTint = _coneTints[eval.StepOffset - 1];
+                    break;
+                }
             case AxisBinding.DiscreteSnapRotation:
-            {
-                var eval = PullStringEvaluator.EvaluateAxisAngle(localAxisCoord, localOut, 4, 4, _angleCenterHalfBand);
-                if (isYAxis) _lastYDiscreteEval = eval; else _lastXDiscreteEval = eval;
-                _liveYawDelta = eval.StepOffset * 45f;
-                _liveSnapYaw = true;
-                break;
-            }
+                {
+                    var eval = PullStringEvaluator.EvaluateAxisAngle(localAxisCoord, localOut, 4, 4, _angleCenterHalfBand);
+                    if (isYAxis) _lastYDiscreteEval = eval; else _lastXDiscreteEval = eval;
+                    _liveYawDelta = eval.StepOffset * 45f;
+                    _liveSnapYaw = true;
+                    break;
+                }
             case AxisBinding.ContinuousSmoothRotation:
-            {
-                _lastXContinuousEval = PullStringEvaluator.EvaluateContinuousAxisAngle(localAxisCoord, localOut, -180f, 180f, _continuousAngleCenterHalfBand);
-                _liveYawDelta = _lastXContinuousEval.Value;
-                _liveSnapYaw = false;
-                break;
-            }
+                {
+                    _lastXContinuousEval = PullStringEvaluator.EvaluateContinuousAxisAngle(localAxisCoord, localOut, -180f, 180f, _continuousAngleCenterHalfBand);
+                    _liveYawDelta = _lastXContinuousEval.Value;
+                    _liveSnapYaw = false;
+                    break;
+                }
         }
     }
 
@@ -1387,6 +1402,9 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             return;
         }
 
+        if (_xArcPointerBead != null) _xArcPointerBead.SetActive(false);
+        if (_yArcPointerBead != null) _yArcPointerBead.SetActive(false);
+
         Vector3 headPos = _camera.transform.position;
 
         // --- X-Arc ---
@@ -1405,7 +1423,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             _xArcLine.enabled = optionCount > 0;
             if (optionCount > 0)
             {
-                // Draw fixed-radius protractor arc in the live 3D pull plane with mirrored ticks on both sides
                 Vector3 planeAxis = _coneTiltAxis.sqrMagnitude > 0.0004f ? _coneTiltAxis : cardRight;
                 Vector3 planePerp = Vector3.Cross(cardOutward, planeAxis);
                 if (planePerp.sqrMagnitude < 0.0004f) planePerp = cardUp;
@@ -1516,12 +1533,12 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             case AxisBinding.DiscreteSnapRotation:
                 return FormatRotationStep(step * 45f);
             case AxisBinding.DiscreteFinishY:
-            {
-                int finishIdx = PullStringEvaluator.ResolveFinishFromYStep(step);
-                return finishIdx >= 0 && finishIdx < NetworkFurnitureCustomizer.FinishNames.Length
-                    ? NetworkFurnitureCustomizer.FinishNames[finishIdx]
-                    : "";
-            }
+                {
+                    int finishIdx = PullStringEvaluator.ResolveFinishFromYStep(step);
+                    return finishIdx >= 0 && finishIdx < NetworkFurnitureCustomizer.FinishNames.Length
+                        ? NetworkFurnitureCustomizer.FinishNames[finishIdx]
+                        : "";
+                }
             default: return "";
         }
     }
@@ -1534,17 +1551,14 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         float deadzone = Mathf.Clamp(_coneCenterDeadzone, 5f, 80f);
         float sliceWidth = (90f - deadzone) / optionCount;
 
-        // Symmetric mirrored protractor ticks across [0..90] and [90..180] (plus 0° and 180° end-caps)
         int markerIdx = 0;
         for (int i = 0; i <= optionCount && markerIdx + 1 < _xArcSpheres.Count; i++)
         {
             float tilt = Mathf.Min(90f, deadzone + i * sliceWidth);
             bool isMajor = i == 0 || i == optionCount;
-            // Side B (toward +planeAxis, 90° + tilt)
             PlaceArcMarker(_xArcSpheres[markerIdx], _xArcSphereRenderers[markerIdx], _xArcTicks[markerIdx],
                 center, planeAxis, outwardDir, radius, 90f + tilt, baseColor, isRedState, useProtractor: true, isMajorEdge: isMajor);
             markerIdx++;
-            // Mirrored side A (toward -planeAxis, 90° - tilt)
             PlaceArcMarker(_xArcSpheres[markerIdx], _xArcSphereRenderers[markerIdx], _xArcTicks[markerIdx],
                 center, planeAxis, outwardDir, radius, 90f - tilt, baseColor, isRedState, useProtractor: true, isMajorEdge: isMajor);
             markerIdx++;
@@ -1555,7 +1569,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             _xArcTicks[i].enabled = false;
         }
 
-        // Backgroundless floating labels along the active tilt side (+planeAxis, 90° + midTilt)
         for (int i = 0; i < _xArcLabels.Count; i++)
         {
             if (i < optionCount)
@@ -1572,10 +1585,11 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
                 bool isActive = step == activeStep;
                 label.text = labelForStep(step);
-                label.fontSize = isActive && !isRedState ? 0.21f : 0.145f;
+                label.fontSize = isActive && !isRedState ? 0.185f : 0.15f;
                 label.color = isRedState ? new Color(1f, 0.35f, 0.35f, isActive ? 1f : 0.80f)
                     : isActive ? new Color(1f, 0.96f, 0.48f, 1f)
-                    : new Color(0.92f, 0.95f, 1f, 0.78f);
+                    : new Color(0.92f, 0.95f, 1f, 0.85f);
+                UpdateLabelPill(label, isRedState ? LabelPillRedBg : (isActive ? LabelPillActiveBg : LabelPillNormalBg));
             }
             else
             {
@@ -1607,7 +1621,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             }
         }
 
-        // Show clean endpoint labels (L 180°, R 180°) + live floating degree readout on the arc pointer
         string[] endLabels = { "L 180°", "R 180°" };
         float[] endAngles = { 8f, 172f };
         for (int i = 0; i < _xArcLabels.Count; i++)
@@ -1622,7 +1635,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 FaceHead(lbl.transform, pos, headPos);
                 lbl.text = endLabels[i];
                 lbl.fontSize = 0.15f;
-                lbl.color = isRed ? new Color(1f, 0.35f, 0.35f, 0.85f) : new Color(0.92f, 0.95f, 1f, 0.8f);
+                lbl.color = isRed ? new Color(1f, 0.35f, 0.35f, 0.85f) : new Color(0.92f, 0.95f, 1f, 0.85f);
+                UpdateLabelPill(lbl, isRed ? LabelPillRedBg : LabelPillNormalBg);
             }
             else
             {
@@ -1640,8 +1654,17 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             _xContinuousReadout.text = isRed && !_cancelArmed
                 ? "BLOCKED"
                 : FormatRotationStep(_lastXContinuousEval.Value);
-            _xContinuousReadout.fontSize = 0.21f;
+            _xContinuousReadout.fontSize = 0.19f;
             _xContinuousReadout.color = isRed ? new Color(1f, 0.35f, 0.35f, 1f) : new Color(1f, 0.96f, 0.48f, 1f);
+            UpdateLabelPill(_xContinuousReadout, isRed ? LabelPillRedBg : LabelPillActiveBg);
+
+            if (_xArcPointerBead != null)
+            {
+                _xArcPointerBead.SetActive(true);
+                _xArcPointerBead.transform.position = center + pointerDir * radius;
+                _xArcPointerBead.transform.localScale = Vector3.one * 1.15f;
+                SetRendererColor(_xArcPointerBeadRenderer, isRed ? StringRedColor : XArcColor, 0.50f);
+            }
         }
     }
 
@@ -1655,7 +1678,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             Vector3 dir = PullStringEvaluator.DirectionFromAxisAngle(angle, axisDir, outwardDir);
             line.SetPosition(i, center + dir * radius);
         }
-        line.widthMultiplier = 0.0032f;
+        line.widthMultiplier = 0.0038f;
         SetRendererColor(line, color);
     }
 
@@ -1720,10 +1743,11 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
             bool isActive = step == activeStep;
             label.text = labelForStep(step);
-            label.fontSize = isActive && !isRedState ? 0.21f : 0.145f;
+            label.fontSize = isActive && !isRedState ? 0.185f : 0.15f;
             label.color = isRedState ? new Color(1f, 0.35f, 0.35f, isActive ? 1f : 0.80f)
                 : isActive ? new Color(1f, 0.96f, 0.48f, 1f)
-                : new Color(0.92f, 0.95f, 1f, 0.78f);
+                : new Color(0.92f, 0.95f, 1f, 0.85f);
+            UpdateLabelPill(label, isRedState ? LabelPillRedBg : (isActive ? LabelPillActiveBg : LabelPillNormalBg));
         }
         for (int i = labelIdx; i < labels.Count; i++) labels[i].gameObject.SetActive(false);
     }
@@ -1752,7 +1776,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             sphere.SetActive(true);
             sphere.transform.position = center + dir * radius;
             sphere.transform.localScale = Vector3.one * 0.72f;
-            SetRendererColor(renderer, markerColor);
+            SetRendererColor(renderer, markerColor, 0.30f);
         }
     }
 
@@ -1790,7 +1814,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             Vector3 boundaryPos = anchorPos + pullDir * boundaryDist;
 
             bool isActive = i == activeRegion;
-            Color markerColor = isRed ? StringRedColor : isActive ? Color.white : StringSelectingColor;
+            Color markerColor = isRed ? StringRedColor : isActive ? Color.white : GetPreferredKnobColor(XArcColor);
 
             if (useProtractor)
             {
@@ -1808,7 +1832,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 _lengthTicks[i].enabled = false;
                 _lengthSpheres[i].SetActive(true);
                 _lengthSpheres[i].transform.position = boundaryPos;
-                SetRendererColor(_lengthSphereRenderers[i], markerColor);
+                SetRendererColor(_lengthSphereRenderers[i], markerColor, isActive ? 0.40f : 0.18f);
             }
 
             if (!showLabel) continue;
@@ -1820,10 +1844,11 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             FaceHead(label.transform, labelPos, headPos);
 
             label.text = LengthOptionLabel(lengthAxis, i);
-            label.fontSize = isActive && !isRed ? 0.22f : 0.17f;
+            label.fontSize = isActive && !isRed ? 0.195f : 0.16f;
             label.color = isRed ? new Color(1f, 0.35f, 0.35f, 0.9f)
                 : isActive ? new Color(1f, 0.96f, 0.55f, 1f)
                 : new Color(0.92f, 0.95f, 1f, 0.85f);
+            UpdateLabelPill(label, isRed ? LabelPillRedBg : (isActive ? LabelPillActiveBg : LabelPillNormalBg));
         }
     }
 
@@ -1850,37 +1875,38 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         if (cancelling)
         {
             _continuousLabel.text = "CANCELLING";
-            _continuousLabel.fontSize = 0.22f;
+            _continuousLabel.fontSize = 0.20f;
             _continuousLabel.color = new Color(1f, 0.35f, 0.35f, 1f);
         }
         else if (blocked)
         {
             _continuousLabel.text = "BLOCKED " + formatted;
-            _continuousLabel.fontSize = 0.22f;
+            _continuousLabel.fontSize = 0.20f;
             _continuousLabel.color = new Color(1f, 0.35f, 0.35f, 1f);
         }
         else if (boundState == PullBoundState.AboveMax)
         {
             _continuousLabel.text = "MAX " + formatted;
-            _continuousLabel.fontSize = 0.24f;
+            _continuousLabel.fontSize = 0.21f;
             _continuousLabel.color = new Color(1f, 0.92f, 0.42f, 1f);
         }
         else if (boundState == PullBoundState.BelowMin)
         {
             _continuousLabel.text = "MIN " + formatted;
-            _continuousLabel.fontSize = 0.24f;
+            _continuousLabel.fontSize = 0.21f;
             _continuousLabel.color = new Color(1f, 0.92f, 0.42f, 1f);
         }
         else
         {
             _continuousLabel.text = formatted;
-            _continuousLabel.fontSize = activePull ? 0.24f : 0.20f;
+            _continuousLabel.fontSize = activePull ? 0.21f : 0.18f;
             _continuousLabel.color = activePull ? new Color(1f, 0.98f, 0.85f, 1f) : new Color(0.90f, 0.95f, 1f, 0.90f);
         }
+        UpdateLabelPill(_continuousLabel, (cancelling || blocked) ? LabelPillRedBg : LabelPillActiveBg);
     }
 
     // -------------------------------------------------------------------------
-    // IDLE & ACTIVE MINI DISPLAY (ALL-TEARS OVERVIEW vs ACTIVE-TEAR ONLY)
+    // IDLE & ACTIVE MINI DISPLAY (CUSTARD BODY + DARK HIGH-CONTRAST TEXT)
     // -------------------------------------------------------------------------
 
     private void UpdateIdleVisuals()
@@ -1888,16 +1914,18 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         if (_miniDisplayTitle != null)
         {
             _miniDisplayTitle.text = IterationHeaderText();
-            _miniDisplayTitle.color = new Color(0.62f, 0.80f, 0.92f, 1f);
+            _miniDisplayTitle.color = DisplayTitleColor;
         }
 
-        // Keep any suspended continuous tear rendered cleanly while idle
+        ApplyPadColors();
+
         TearSlot suspendedSlot = null;
         for (int i = 0; i < _activeSlotCount; i++)
         {
             var slot = _slots[i];
-            Color idleColor = slot.Spec.IsContinuousLength ? TeardropContinuousColor : TeardropDiscreteColor;
-            SetRendererColor(slot.TeardropRenderer, idleColor);
+            Color fallbackIdle = slot.Spec.IsContinuousLength ? TeardropContinuousColor : TeardropDiscreteColor;
+            Color idleColor = GetPreferredKnobColor(fallbackIdle);
+            SetRendererColor(slot.TeardropRenderer, idleColor, _hasCustomCccColor ? 0.20f : 0.14f);
             if (slot.IsSuspended) suspendedSlot = slot;
         }
 
@@ -1910,26 +1938,19 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             Vector3 dir = len > 0.0004f ? vec / len : -_cardRoot.transform.forward;
             suspendedSlot.TeardropTransform.rotation = Quaternion.LookRotation(dir, Vector3.up);
 
-            _stringRenderer.enabled = len > 0.005f;
-            if (_stringRenderer.enabled)
-            {
-                _stringRenderer.SetPosition(0, visualAnchor);
-                _stringRenderer.SetPosition(1, tipPos);
-                _stringRenderer.widthMultiplier = Mathf.Max(0.003f, 0.008f / (1f + len * 0.5f));
-                SetRendererColor(_stringRenderer, StringSelectingColor);
-            }
+            Color suspendedKnob = GetPreferredKnobColor(TeardropActiveColor);
+            SetPullStringVisual(visualAnchor, tipPos, len, suspendedKnob, len > 0.005f);
             UpdateContinuousFloatingLabel(visualAnchor, dir, len, PullBoundState.InRange, DisplayedSize(), false, false, false);
         }
         else
         {
-            if (_stringRenderer != null) _stringRenderer.enabled = false;
+            HidePullString();
             if (_continuousLabel != null) _continuousLabel.gameObject.SetActive(false);
         }
 
-        // Update idle mini display: label all tears on multi-tear cards, or show active values on single-tear cards
         if (_miniDisplayValue == null || _miniDisplayRenderer == null) return;
         SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
-        _miniDisplayValue.color = Color.white;
+        _miniDisplayValue.color = DisplayTextColor;
 
         switch (_iteration)
         {
@@ -1981,7 +2002,13 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     private void UpdateActiveMiniDisplay(TearSlot slot, bool isInvalid, bool lengthSelecting)
     {
-        if (_miniDisplayTitle != null) _miniDisplayTitle.text = slot.Spec.ShortTitle;
+        if (_miniDisplayTitle != null)
+        {
+            _miniDisplayTitle.text = slot.Spec.ShortTitle;
+            _miniDisplayTitle.color = (_cancelArmed || isInvalid || _sizeBlocked || _modelBlocked || _rotationBlocked)
+                ? new Color(1f, 0.72f, 0.45f, 1f)
+                : DisplayTitleColor;
+        }
         if (_miniDisplayValue == null || _miniDisplayRenderer == null) return;
 
         if (_cancelArmed)
@@ -2018,7 +2045,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         }
         else
         {
-            _miniDisplayValue.color = lengthSelecting ? new Color(0.55f, 0.96f, 1f, 1f) : Color.white;
+            _miniDisplayValue.color = lengthSelecting ? DisplayActiveTextColor : DisplayTextColor;
             SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
         }
     }
@@ -2028,46 +2055,46 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         switch (axis)
         {
             case AxisBinding.DiscreteFinish:
-            {
-                int idx = _liveFinish ?? DisplayedFinish();
-                lines.Add(NetworkFurnitureCustomizer.FinishNames[idx]);
-                break;
-            }
+                {
+                    int idx = _liveFinish ?? DisplayedFinish();
+                    lines.Add(NetworkFurnitureCustomizer.FinishNames[idx]);
+                    break;
+                }
             case AxisBinding.DiscreteTint:
             case AxisBinding.DiscreteTintCone:
-            {
-                int idx = _liveTint ?? DisplayedTint();
-                lines.Add(NetworkFurnitureCustomizer.TintNames[idx]);
-                break;
-            }
+                {
+                    int idx = _liveTint ?? DisplayedTint();
+                    lines.Add(NetworkFurnitureCustomizer.TintNames[idx]);
+                    break;
+                }
             case AxisBinding.DiscreteModel:
             case AxisBinding.DiscreteModelCone:
-            {
-                if (_modelBlocked) lines.Add("BLK MODEL");
-                else lines.Add(ShortenLabel(_liveModelEntry != null ? _liveModelEntry.DisplayName : DisplayedModelName(), 10));
-                break;
-            }
+                {
+                    if (_modelBlocked) lines.Add("BLK MODEL");
+                    else lines.Add(ShortenLabel(_liveModelEntry != null ? _liveModelEntry.DisplayName : DisplayedModelName(), 10));
+                    break;
+                }
             case AxisBinding.DiscreteSnapRotation:
             case AxisBinding.ContinuousSmoothRotation:
-            {
-                if (_rotationBlocked) lines.Add("BLK ROT");
-                else lines.Add("Rot " + FormatRotationStep(lengthSelecting ? _liveYawDelta : 0f));
-                break;
-            }
+                {
+                    if (_rotationBlocked) lines.Add("BLK ROT");
+                    else lines.Add("Rot " + FormatRotationStep(lengthSelecting ? _liveYawDelta : 0f));
+                    break;
+                }
             case AxisBinding.ContinuousSize:
-            {
-                string sz = _liveAppliedSize.ToString("0.00") + "x";
-                if (_sizeBlocked) lines.Add("BLK " + sz);
-                else if (isLength && _lastContinuousLenEval.BoundState == PullBoundState.AboveMax) lines.Add("MAX " + sz);
-                else if (isLength && _lastContinuousLenEval.BoundState == PullBoundState.BelowMin) lines.Add("MIN " + sz);
-                else lines.Add(sz);
-                break;
-            }
+                {
+                    string sz = _liveAppliedSize.ToString("0.00") + "x";
+                    if (_sizeBlocked) lines.Add("BLK " + sz);
+                    else if (isLength && _lastContinuousLenEval.BoundState == PullBoundState.AboveMax) lines.Add("MAX " + sz);
+                    else if (isLength && _lastContinuousLenEval.BoundState == PullBoundState.BelowMin) lines.Add("MIN " + sz);
+                    else lines.Add(sz);
+                    break;
+                }
         }
     }
 
     // -------------------------------------------------------------------------
-    // STANDALONE CCC PROOF-OF-CONCEPT (Hue / Saturation / Luminance Display Only)
+    // STANDALONE CCC COLOR PICKER (Hue / Saturation / Luminance)
     // -------------------------------------------------------------------------
 
     private void UpdateCCCActivePull()
@@ -2085,7 +2112,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             _rightHand.position, _camera.transform.position,
             _cancelArmed, _cancelSupinationAngle, _cancelExitSupinationAngle);
 
-        // 1. Evaluate all 3 continuous HSL axes: Length -> Saturation [0..1], X -> Hue [0..360], Y -> Luminance [0..1]
         _lastContinuousLenEval = PullStringEvaluator.EvaluateContinuousPull(
             evalAnchor, cardOutward, handTargetPos,
             _minSizeDistance, _maxSizeDistance, 0f, 1f);
@@ -2107,7 +2133,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             : PullStringEvaluator.HslToRgb(_liveHue, _liveSat, _liveLum);
         Color pureHueColor = PullStringEvaluator.HslToRgb(_liveHue, 1f, 0.5f);
 
-        // 2. Position & orient teardrop
         Vector3 visualTipPos = handTargetPos;
         if (Vector3.Dot(visualTipPos - visualAnchor, cardOutward) < 0.01f)
         {
@@ -2117,28 +2142,18 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         float stringLen = stringVec.magnitude;
         Vector3 pullDir = stringLen > 0.0004f ? stringVec / stringLen : cardOutward;
         slot.TeardropTransform.SetPositionAndRotation(visualTipPos, Quaternion.LookRotation(pullDir, Vector3.up));
-        SetRendererColor(slot.TeardropRenderer, _cancelArmed ? TeardropCancelColor : displayColor);
 
-        // 3. String LineRenderer
+        Color cccKnobColor = _cancelArmed ? TeardropCancelColor : displayColor;
+        SetRendererColor(slot.TeardropRenderer, cccKnobColor, 0.35f);
+        ApplyPadColors(cccKnobColor);
+
         bool showString = stringLen > 0.005f;
-        _stringRenderer.enabled = showString;
-        if (showString)
-        {
-            _stringRenderer.SetPosition(0, visualAnchor);
-            _stringRenderer.SetPosition(1, visualTipPos);
-            _stringRenderer.widthMultiplier = Mathf.Max(0.003f, 0.008f / (1f + stringLen * 0.55f));
-            SetRendererColor(_stringRenderer, _cancelArmed ? StringRedColor : displayColor);
-        }
+        SetPullStringVisual(visualAnchor, visualTipPos, stringLen, cccKnobColor, showString);
 
         HideLengthDiscreteMarkers();
 
-        // 4. Floating Saturation label on the string
         UpdateCCCSaturationLabel(visualAnchor, pullDir, stringLen, _lastContinuousLenEval.BoundState, _liveSat, _cancelArmed);
-
-        // 5. Fixed-radius Protractor X-Arc (Hue 0°..360°) & Y-Arc (Luminance 0%..100%)
         UpdateCCCRadialArcs(visualAnchor, cardRight, cardUp, cardOutward, _fixedArcRadius, showString, pureHueColor, _cancelArmed);
-
-        // 6. Display color + auto-contrasting HSL text (affects display only, zero environment impact)
         UpdateCCCDisplay(displayColor, _liveHue, _liveSat, _liveLum, _cancelArmed);
     }
 
@@ -2288,7 +2303,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         SetPinVisualHidden(false);
         HideRadialArcs();
 
-        // Position & orient teardrop
         Vector3 visualTipPos;
         if (isInvalid)
         {
@@ -2304,29 +2318,21 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         }
 
         bool isRed = deleteArmed || cancelArmed;
+        Color customCol = PullStringEvaluator.HslToRgb(_savedHue, _savedSat, _savedLum);
+        Color activeKnob = _hasCustomCccColor ? customCol : TeardropActiveColor;
+        Color idleKnob = _hasCustomCccColor ? Color.Lerp(customCol, new Color(0.55f, 0.58f, 0.62f, 1f), 0.25f) : TeardropDiscreteColor;
+
         Color dropColor = isRed ? TeardropCancelColor
             : isInvalid ? TeardropWarningColor
-            : onCategory ? TeardropActiveColor
-            : TeardropDiscreteColor;
-        SetRendererColor(slot.TeardropRenderer, dropColor);
+            : onCategory ? activeKnob
+            : idleKnob;
+        SetRendererColor(slot.TeardropRenderer, dropColor, onCategory || isRed ? 0.32f : 0.14f);
 
-        // Render main pull string
         Vector3 stringVec = visualTipPos - visualAnchor;
         float stringLen = stringVec.magnitude;
         bool showString = stringLen > 0.005f && !isInvalid;
-        _stringRenderer.enabled = showString;
-        if (showString)
-        {
-            _stringRenderer.SetPosition(0, visualAnchor);
-            _stringRenderer.SetPosition(1, visualTipPos);
-            _stringRenderer.widthMultiplier = Mathf.Max(0.003f, 0.008f / (1f + stringLen * 0.55f));
-            Color ropeColor = isRed ? StringRedColor
-                : lengthSelecting ? StringSelectingColor
-                : StringDeadzoneColor;
-            SetRendererColor(_stringRenderer, ropeColor);
-        }
+        SetPullStringVisual(visualAnchor, visualTipPos, stringLen, dropColor, showString);
 
-        // Length discrete markers (None + Categories)
         if (_continuousLabel != null) _continuousLabel.gameObject.SetActive(false);
         Vector3 pullDir = showString ? stringVec / stringLen : cardOutward;
         bool showLenMarkers = showString && _lastDiscreteLenEval.ReachedRegionCount > 0;
@@ -2335,11 +2341,12 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             _lastDiscreteLenEval.ReachedRegionCount, _lastDiscreteLenEval.ActiveRegion, isRed,
             useProtractor: true, stepSizeOverride: catStep);
 
-        // Mini display
         if (_miniDisplayTitle != null)
         {
             _miniDisplayTitle.text = deleteArmed ? "PIN · DELETE" : "PIN · CAT";
-            _miniDisplayTitle.color = deleteArmed ? new Color(1f, 0.42f, 0.42f, 1f) : new Color(0.62f, 0.80f, 0.92f, 1f);
+            _miniDisplayTitle.color = (deleteArmed || cancelArmed || isInvalid)
+                ? new Color(1f, 0.72f, 0.45f, 1f)
+                : DisplayTitleColor;
         }
         if (_miniDisplayValue == null || _miniDisplayRenderer == null) return;
 
@@ -2368,14 +2375,14 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         {
             _miniDisplayValue.text = "Select category";
             _miniDisplayValue.fontSize = 0.145f;
-            _miniDisplayValue.color = Color.white;
+            _miniDisplayValue.color = DisplayTextColor;
             SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
         }
         else if (onNone)
         {
             _miniDisplayValue.text = "None\nPalm: Delete";
             _miniDisplayValue.fontSize = 0.135f;
-            _miniDisplayValue.color = new Color(0.84f, 0.90f, 0.96f, 1f);
+            _miniDisplayValue.color = DisplayTextColor;
             SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
         }
         else
@@ -2384,7 +2391,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             int catCount = _pinCategoryCounts.TryGetValue(rawCat, out int n) ? n : 0;
             _miniDisplayValue.text = ShortenLabel(FormatCategoryLabel(rawCat), 11) + "\n(" + catCount + " items)";
             _miniDisplayValue.fontSize = 0.145f;
-            _miniDisplayValue.color = new Color(0.55f, 0.96f, 1f, 1f);
+            _miniDisplayValue.color = DisplayActiveTextColor;
             SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
         }
     }
@@ -2451,7 +2458,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
         _pinLiveWorldYaw = _pinBaseYaw + _liveYawDelta;
 
-        // Live 3D furniture preview at the pin placeholder
         if (_cancelArmed || isInvalid || !lengthSelecting || _pinLiveEntry == null)
         {
             _pinPreviewBlocked = false;
@@ -2463,7 +2469,6 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             UpdatePinPreview(pin, _pinLiveEntry, _pinLiveWorldYaw, _liveFinish ?? 0);
         }
 
-        // Position & orient teardrop
         Vector3 visualTipPos;
         if (isInvalid)
         {
@@ -2479,30 +2484,22 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         }
 
         bool isRed = _cancelArmed || _pinPreviewBlocked;
+        Color customCol = PullStringEvaluator.HslToRgb(_savedHue, _savedSat, _savedLum);
+        Color activeKnob = _hasCustomCccColor ? customCol : TeardropActiveColor;
+        Color idleKnob = _hasCustomCccColor ? Color.Lerp(customCol, new Color(0.55f, 0.58f, 0.62f, 1f), 0.25f) : TeardropDiscreteColor;
+
         Color dropColor = _cancelArmed ? TeardropCancelColor
             : isInvalid ? TeardropWarningColor
             : isRed ? TeardropCancelColor
-            : lengthSelecting ? TeardropActiveColor
-            : TeardropDiscreteColor;
-        SetRendererColor(slot.TeardropRenderer, dropColor);
+            : lengthSelecting ? activeKnob
+            : idleKnob;
+        SetRendererColor(slot.TeardropRenderer, dropColor, lengthSelecting || isRed ? 0.32f : 0.14f);
 
-        // Render main pull string
         Vector3 stringVec = visualTipPos - visualAnchor;
         float stringLen = stringVec.magnitude;
         bool showString = stringLen > 0.005f && !isInvalid;
-        _stringRenderer.enabled = showString;
-        if (showString)
-        {
-            _stringRenderer.SetPosition(0, visualAnchor);
-            _stringRenderer.SetPosition(1, visualTipPos);
-            _stringRenderer.widthMultiplier = Mathf.Max(0.003f, 0.008f / (1f + stringLen * 0.55f));
-            Color ropeColor = isRed ? StringRedColor
-                : lengthSelecting ? StringSelectingColor
-                : StringDeadzoneColor;
-            SetRendererColor(_stringRenderer, ropeColor);
-        }
+        SetPullStringVisual(visualAnchor, visualTipPos, stringLen, dropColor, showString);
 
-        // Length discrete markers (prefab shortlist)
         if (_continuousLabel != null) _continuousLabel.gameObject.SetActive(false);
         Vector3 pullDir = showString ? stringVec / stringLen : cardOutward;
         bool showLenMarkers = showString && _lastDiscreteLenEval.ReachedRegionCount > 0;
@@ -2511,17 +2508,17 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             _lastDiscreteLenEval.ReachedRegionCount, _lastDiscreteLenEval.ActiveRegion, isRed,
             useProtractor: true, stepSizeOverride: pinStep);
 
-        // Radial protractor arcs: X = Continuous Yaw Rotation, Y = Discrete Finish Material
         UpdateRadialArcs(spec, visualAnchor, cardRight, cardUp, cardOutward, _fixedArcRadius,
             showString && lengthSelecting && !isInvalid, useProtractor: true);
 
-        // Mini display
         if (_miniDisplayTitle != null)
         {
             _miniDisplayTitle.text = lengthSelecting && _pinPrefabs.Count > 7
                 ? "PIN · " + (_lastDiscreteLenEval.ActiveRegion + 1) + "/" + _pinPrefabs.Count
                 : "PIN · DDC";
-            _miniDisplayTitle.color = new Color(0.62f, 0.80f, 0.92f, 1f);
+            _miniDisplayTitle.color = (_cancelArmed || isInvalid || _pinPreviewBlocked)
+                ? new Color(1f, 0.72f, 0.45f, 1f)
+                : DisplayTitleColor;
         }
         if (_miniDisplayValue == null || _miniDisplayRenderer == null) return;
 
@@ -2543,7 +2540,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         {
             _miniDisplayValue.text = "Select item";
             _miniDisplayValue.fontSize = 0.175f;
-            _miniDisplayValue.color = Color.white;
+            _miniDisplayValue.color = DisplayTextColor;
             SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
         }
         else
@@ -2554,7 +2551,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             string line3 = NetworkFurnitureCustomizer.FinishNames[finishIdx];
             _miniDisplayValue.text = line1 + "\n" + line2 + "\n" + line3;
             _miniDisplayValue.fontSize = 0.132f;
-            _miniDisplayValue.color = _pinPreviewBlocked ? new Color(1f, 0.42f, 0.42f, 1f) : new Color(0.55f, 0.96f, 1f, 1f);
+            _miniDisplayValue.color = _pinPreviewBlocked ? new Color(1f, 0.42f, 0.42f, 1f) : DisplayActiveTextColor;
             SetRendererColor(_miniDisplayRenderer, _pinPreviewBlocked ? DisplayCancelBg : DisplayNormalBg);
         }
     }
@@ -2565,14 +2562,16 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         bool hasPrefabs = _pinPrefabs.Count > 0;
         bool locked = _pinCommitWaiting || (!hasPrefabs && _pinCategories.Count == 0);
 
-        SetRendererColor(slot.TeardropRenderer, locked ? TeardropDimColor : TeardropDiscreteColor);
-        if (_stringRenderer != null) _stringRenderer.enabled = false;
+        ApplyPadColors();
+        Color idleKnob = GetPreferredKnobColor(TeardropDiscreteColor);
+        SetRendererColor(slot.TeardropRenderer, locked ? TeardropDimColor : idleKnob, locked ? 0f : (_hasCustomCccColor ? 0.20f : 0.14f));
+        HidePullString();
         if (_continuousLabel != null) _continuousLabel.gameObject.SetActive(false);
 
         if (_miniDisplayTitle != null)
         {
             _miniDisplayTitle.text = hasPrefabs ? "PIN · " + _pinPrefabs.Count : "PIN · CAT";
-            _miniDisplayTitle.color = hasPrefabs ? new Color(0.99f, 0.75f, 0.29f, 1f) : new Color(0.62f, 0.80f, 0.92f, 1f);
+            _miniDisplayTitle.color = DisplayTitleColor;
         }
 
         if (_miniDisplayValue == null || _miniDisplayRenderer == null) return;
@@ -2585,7 +2584,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
             _miniDisplayValue.text = hasPrefabs ? "Spawning..." : "Loading...";
             _miniDisplayValue.fontSize = 0.165f;
-            _miniDisplayValue.color = new Color(0.99f, 0.75f, 0.29f, 1f);
+            _miniDisplayValue.color = DisplayTitleColor;
             return;
         }
 
@@ -2608,14 +2607,14 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             string baseLine = locked ? "No prefabs" : "Select category";
             _miniDisplayValue.text = noteExcerpt + baseLine;
             _miniDisplayValue.fontSize = string.IsNullOrEmpty(noteExcerpt) ? 0.145f : 0.125f;
-            _miniDisplayValue.color = locked ? new Color(0.66f, 0.72f, 0.78f, 1f) : Color.white;
+            _miniDisplayValue.color = locked ? new Color(0.28f, 0.34f, 0.40f, 1f) : DisplayTextColor;
         }
         else
         {
             SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
             _miniDisplayValue.text = noteExcerpt + "Select item";
             _miniDisplayValue.fontSize = string.IsNullOrEmpty(noteExcerpt) ? 0.175f : 0.132f;
-            _miniDisplayValue.color = Color.white;
+            _miniDisplayValue.color = DisplayTextColor;
         }
     }
 
@@ -2730,7 +2729,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     {
         Color savedColor = PullStringEvaluator.HslToRgb(_savedHue, _savedSat, _savedLum);
         var slot = _slots[0];
-        SetRendererColor(slot.TeardropRenderer, savedColor);
+        SetRendererColor(slot.TeardropRenderer, savedColor, 0.22f);
+        ApplyPadColors(savedColor);
 
         if (slot.IsSuspended && _cardReceded)
         {
@@ -2741,19 +2741,12 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             Vector3 dir = len > 0.0004f ? vec / len : -_cardRoot.transform.forward;
             slot.TeardropTransform.rotation = Quaternion.LookRotation(dir, Vector3.up);
 
-            _stringRenderer.enabled = len > 0.005f;
-            if (_stringRenderer.enabled)
-            {
-                _stringRenderer.SetPosition(0, visualAnchor);
-                _stringRenderer.SetPosition(1, tipPos);
-                _stringRenderer.widthMultiplier = Mathf.Max(0.003f, 0.008f / (1f + len * 0.5f));
-                SetRendererColor(_stringRenderer, savedColor);
-            }
+            SetPullStringVisual(visualAnchor, tipPos, len, savedColor, len > 0.005f);
             UpdateCCCSaturationLabel(visualAnchor, dir, len, PullBoundState.InRange, _savedSat, false);
         }
         else
         {
-            if (_stringRenderer != null) _stringRenderer.enabled = false;
+            HidePullString();
             if (_continuousLabel != null) _continuousLabel.gameObject.SetActive(false);
         }
 
@@ -2812,27 +2805,28 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         if (cancelling)
         {
             _continuousLabel.text = "CANCELLING";
-            _continuousLabel.fontSize = 0.22f;
+            _continuousLabel.fontSize = 0.20f;
             _continuousLabel.color = new Color(1f, 0.35f, 0.35f, 1f);
         }
         else if (boundState == PullBoundState.AboveMax)
         {
             _continuousLabel.text = "MAX S 100%";
-            _continuousLabel.fontSize = 0.22f;
+            _continuousLabel.fontSize = 0.20f;
             _continuousLabel.color = new Color(1f, 0.92f, 0.42f, 1f);
         }
         else if (boundState == PullBoundState.BelowMin)
         {
             _continuousLabel.text = "MIN S 0%";
-            _continuousLabel.fontSize = 0.22f;
+            _continuousLabel.fontSize = 0.20f;
             _continuousLabel.color = new Color(1f, 0.92f, 0.42f, 1f);
         }
         else
         {
             _continuousLabel.text = "S " + pct + "%";
-            _continuousLabel.fontSize = 0.22f;
+            _continuousLabel.fontSize = 0.20f;
             _continuousLabel.color = Color.white;
         }
+        UpdateLabelPill(_continuousLabel, cancelling ? LabelPillRedBg : LabelPillActiveBg);
     }
 
     private void UpdateCCCRadialArcs(
@@ -2846,12 +2840,14 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         }
 
         Vector3 headPos = _camera.transform.position;
-        Color xColor = cancelling ? StringRedColor : pureHueColor;
-        Color yColor = cancelling ? StringRedColor : new Color(0.85f, 0.90f, 0.96f, 1f);
+        Color xTickColor = cancelling ? StringRedColor : new Color(0.95f, 0.97f, 1f, 0.80f);
+        Color yTickColor = cancelling ? StringRedColor : new Color(0.92f, 0.89f, 0.72f, 0.85f);
 
-        // X-Arc: Hue 0°..360° with protractor ticks every 30° arc (60° hue)
+        // X-Arc: Full Rainbow Hue 0°..360°
         _xArcLine.enabled = true;
-        DrawSemicircleArc(_xArcLine, anchorPos, cardRight, cardOutward, radius, xColor);
+        if (cancelling) DrawSemicircleArc(_xArcLine, anchorPos, cardRight, cardOutward, radius, StringRedColor);
+        else DrawSemicircleArcGradient(_xArcLine, anchorPos, cardRight, cardOutward, radius, GetCccHueGradient(), 0.0052f);
+
         float[] hueTickAngles = { 0f, 30f, 60f, 90f, 120f, 150f, 180f };
         for (int i = 0; i < _xArcSpheres.Count; i++)
         {
@@ -2860,27 +2856,38 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             {
                 bool isMajor = i == 0 || i == 3 || i == 6;
                 PlaceArcMarker(_xArcSpheres[i], _xArcSphereRenderers[i], _xArcTicks[i],
-                    anchorPos, cardRight, cardOutward, radius, hueTickAngles[i], xColor, cancelling, useProtractor: true, isMajorEdge: isMajor);
+                    anchorPos, cardRight, cardOutward, radius, hueTickAngles[i], xTickColor, cancelling, useProtractor: true, isMajorEdge: isMajor);
             }
             else _xArcTicks[i].enabled = false;
         }
         for (int i = 0; i < _xArcLabels.Count; i++) _xArcLabels[i].gameObject.SetActive(false);
 
+        Vector3 huePointerDir = PullStringEvaluator.DirectionFromAxisAngle(_lastXContinuousEval.AngleDegrees, cardRight, cardOutward);
+        if (_xArcPointerBead != null)
+        {
+            _xArcPointerBead.SetActive(true);
+            _xArcPointerBead.transform.position = anchorPos + huePointerDir * radius;
+            _xArcPointerBead.transform.localScale = Vector3.one * 1.25f;
+            SetRendererColor(_xArcPointerBeadRenderer, cancelling ? StringRedColor : pureHueColor, 0.55f);
+        }
+
         if (_xContinuousReadout != null)
         {
             _xContinuousReadout.gameObject.SetActive(true);
-            Vector3 dir = PullStringEvaluator.DirectionFromAxisAngle(_lastXContinuousEval.AngleDegrees, cardRight, cardOutward);
-            Vector3 pos = anchorPos + dir * (radius + 0.048f) - cardUp * 0.018f;
+            Vector3 pos = anchorPos + huePointerDir * (radius + 0.056f) - cardUp * 0.014f;
             _xContinuousReadout.transform.position = pos;
             FaceHead(_xContinuousReadout.transform, pos, headPos);
             _xContinuousReadout.text = "H " + Mathf.RoundToInt(_liveHue) + "°";
-            _xContinuousReadout.fontSize = 0.20f;
-            _xContinuousReadout.color = cancelling ? new Color(1f, 0.35f, 0.35f, 1f) : pureHueColor;
+            _xContinuousReadout.fontSize = 0.19f;
+            _xContinuousReadout.color = cancelling ? new Color(1f, 0.45f, 0.45f, 1f) : Color.white;
+            UpdateLabelPill(_xContinuousReadout, cancelling ? LabelPillRedBg : LabelPillActiveBg);
         }
 
-        // Y-Arc: Luminance 0% (bottom) -> 50% (middle) -> 100% (top)
+        // Y-Arc: Luminance 0% (Dark) -> 100% (Light) gradient
         _yArcLine.enabled = true;
-        DrawSemicircleArc(_yArcLine, anchorPos, cardUp, cardOutward, radius, yColor);
+        if (cancelling) DrawSemicircleArc(_yArcLine, anchorPos, cardUp, cardOutward, radius, StringRedColor);
+        else DrawSemicircleArcGradient(_yArcLine, anchorPos, cardUp, cardOutward, radius, GetCccLumGradient(), 0.0052f);
+
         float[] lumTickAngles = { 0f, 45f, 90f, 135f, 180f };
         for (int i = 0; i < _yArcSpheres.Count; i++)
         {
@@ -2889,10 +2896,11 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             {
                 bool isMajor = i == 0 || i == 2 || i == 4;
                 PlaceArcMarker(_yArcSpheres[i], _yArcSphereRenderers[i], _yArcTicks[i],
-                    anchorPos, cardUp, cardOutward, radius, lumTickAngles[i], yColor, cancelling, useProtractor: true, isMajorEdge: isMajor);
+                    anchorPos, cardUp, cardOutward, radius, lumTickAngles[i], yTickColor, cancelling, useProtractor: true, isMajorEdge: isMajor);
             }
             else _yArcTicks[i].enabled = false;
         }
+
         string[] lumEnds = { "Dark", "Light" };
         float[] lumEndAngles = { 8f, 172f };
         for (int i = 0; i < _yArcLabels.Count; i++)
@@ -2902,26 +2910,37 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 var lbl = _yArcLabels[i];
                 lbl.gameObject.SetActive(true);
                 Vector3 d = PullStringEvaluator.DirectionFromAxisAngle(lumEndAngles[i], cardUp, cardOutward);
-                Vector3 pos = anchorPos + d * (radius + 0.045f) + cardRight * 0.024f;
+                Vector3 pos = anchorPos + d * (radius + 0.052f) + cardRight * 0.028f;
                 lbl.transform.position = pos;
                 FaceHead(lbl.transform, pos, headPos);
                 lbl.text = lumEnds[i];
-                lbl.fontSize = 0.145f;
-                lbl.color = cancelling ? new Color(1f, 0.35f, 0.35f, 0.85f) : new Color(0.92f, 0.95f, 1f, 0.80f);
+                lbl.fontSize = 0.16f;
+                lbl.color = cancelling ? new Color(1f, 0.45f, 0.45f, 0.95f) : new Color(0.95f, 0.96f, 0.98f, 0.95f);
+                UpdateLabelPill(lbl, cancelling ? LabelPillRedBg : LabelPillNormalBg);
             }
             else _yArcLabels[i].gameObject.SetActive(false);
+        }
+
+        Vector3 lumPointerDir = PullStringEvaluator.DirectionFromAxisAngle(_lastYCccEval.AngleDegrees, cardUp, cardOutward);
+        if (_yArcPointerBead != null)
+        {
+            _yArcPointerBead.SetActive(true);
+            _yArcPointerBead.transform.position = anchorPos + lumPointerDir * radius;
+            _yArcPointerBead.transform.localScale = Vector3.one * 1.25f;
+            Color lumColor = Color.Lerp(new Color(0.12f, 0.14f, 0.18f, 1f), Color.white, _liveLum);
+            SetRendererColor(_yArcPointerBeadRenderer, cancelling ? StringRedColor : lumColor, 0.40f);
         }
 
         if (_yContinuousReadout != null)
         {
             _yContinuousReadout.gameObject.SetActive(true);
-            Vector3 dir = PullStringEvaluator.DirectionFromAxisAngle(_lastYCccEval.AngleDegrees, cardUp, cardOutward);
-            Vector3 pos = anchorPos + dir * (radius + 0.048f) + cardRight * 0.028f;
+            Vector3 pos = anchorPos + lumPointerDir * (radius + 0.056f) + cardRight * 0.032f;
             _yContinuousReadout.transform.position = pos;
             FaceHead(_yContinuousReadout.transform, pos, headPos);
             _yContinuousReadout.text = "L " + Mathf.RoundToInt(_liveLum * 100f) + "%";
-            _yContinuousReadout.fontSize = 0.20f;
-            _yContinuousReadout.color = cancelling ? new Color(1f, 0.35f, 0.35f, 1f) : new Color(1f, 0.96f, 0.48f, 1f);
+            _yContinuousReadout.fontSize = 0.19f;
+            _yContinuousReadout.color = cancelling ? new Color(1f, 0.45f, 0.45f, 1f) : new Color(0.99f, 0.85f, 0.40f, 1f);
+            UpdateLabelPill(_yContinuousReadout, cancelling ? LabelPillRedBg : LabelPillActiveBg);
         }
     }
 
@@ -2944,6 +2963,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 _savedHue = _liveHue;
                 _savedSat = _liveSat;
                 _savedLum = _liveLum;
+                _hasCustomCccColor = true;
             }
             else
             {
@@ -3120,13 +3140,59 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         slot.TeardropTransform.SetPositionAndRotation(
             slot.AnchorTransform.position,
             Quaternion.LookRotation(cardOutward, _cardRoot.transform.up));
-        Color idleColor = slot.Spec.IsContinuousLength ? TeardropContinuousColor : TeardropDiscreteColor;
-        SetRendererColor(slot.TeardropRenderer, idleColor);
+        Color fallbackIdle = slot.Spec.IsContinuousLength ? TeardropContinuousColor : TeardropDiscreteColor;
+        Color idleColor = GetPreferredKnobColor(fallbackIdle);
+        SetRendererColor(slot.TeardropRenderer, idleColor, _hasCustomCccColor ? 0.20f : 0.14f);
+    }
+
+    private void HidePullString()
+    {
+        if (_stringRenderer != null) _stringRenderer.enabled = false;
+        if (_stringHaloRenderer != null) _stringHaloRenderer.enabled = false;
+    }
+
+    private void SetPullStringVisual(Vector3 anchorPos, Vector3 tipPos, float length, Color knobColor, bool show)
+    {
+        if (!show || _stringRenderer == null)
+        {
+            HidePullString();
+            return;
+        }
+
+        float coreWidth = Mathf.Max(0.0032f, 0.008f / (1f + length * 0.55f));
+        Color endColor = knobColor;
+        Color startColor = Color.Lerp(knobColor, Color.white, 0.58f);
+        startColor.a = knobColor.a * 0.85f;
+
+        _stringRenderer.enabled = true;
+        _stringRenderer.SetPosition(0, anchorPos);
+        _stringRenderer.SetPosition(1, tipPos);
+        _stringRenderer.widthMultiplier = coreWidth;
+        var coreGrad = new Gradient();
+        coreGrad.SetKeys(
+            new[] { new GradientColorKey(startColor, 0f), new GradientColorKey(endColor, 1f) },
+            new[] { new GradientAlphaKey(startColor.a, 0f), new GradientAlphaKey(endColor.a, 1f) });
+        _stringRenderer.SetPropertyBlock(null);
+        _stringRenderer.colorGradient = coreGrad;
+
+        if (_stringHaloRenderer != null)
+        {
+            _stringHaloRenderer.enabled = true;
+            _stringHaloRenderer.SetPosition(0, anchorPos);
+            _stringHaloRenderer.SetPosition(1, tipPos);
+            _stringHaloRenderer.widthMultiplier = coreWidth * 2.8f;
+            var haloGrad = new Gradient();
+            haloGrad.SetKeys(
+                new[] { new GradientColorKey(startColor, 0f), new GradientColorKey(endColor, 1f) },
+                new[] { new GradientAlphaKey(0.22f, 0f), new GradientAlphaKey(0.32f, 1f) });
+            _stringHaloRenderer.SetPropertyBlock(null);
+            _stringHaloRenderer.colorGradient = haloGrad;
+        }
     }
 
     private void HideAllActivePullVisuals()
     {
-        if (_stringRenderer != null) _stringRenderer.enabled = false;
+        HidePullString();
         if (_continuousLabel != null) _continuousLabel.gameObject.SetActive(false);
         HideLengthDiscreteMarkers();
         HideRadialArcs();
@@ -3144,6 +3210,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     private void HideRadialArcs()
     {
+        if (_xArcPointerBead != null) _xArcPointerBead.SetActive(false);
+        if (_yArcPointerBead != null) _yArcPointerBead.SetActive(false);
         if (_xArcLine != null) _xArcLine.enabled = false;
         if (_yArcLine != null) _yArcLine.enabled = false;
         if (_xContinuousReadout != null) _xContinuousReadout.gameObject.SetActive(false);
@@ -3168,13 +3236,13 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         if (_widgetRoot != null) return;
 
         Material litMat = GetLitMaterial();
-        Material unlitMat = GetUnlitMaterial();
+        Material lineMat = GetLineMaterial();
 
         _widgetRoot = new GameObject("VRFurniturePullWidget");
         _cardRoot = new GameObject("BusinessCard");
         _cardRoot.transform.SetParent(_widgetRoot.transform, false);
 
-        // 1. Card body (mesh dynamically swaps between Standard / Dual / Plus)
+        // 1. Card body (Vanilla Custard, mesh dynamically swaps between Standard / Dual / Plus)
         var body = new GameObject("CardBody");
         body.transform.SetParent(_cardRoot.transform, false);
         _cardBodyFilter = body.AddComponent<MeshFilter>();
@@ -3183,7 +3251,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         _cardBodyRenderer.sharedMaterial = litMat;
         SetRendererColor(_cardBodyRenderer, CardSurfaceColor);
 
-        // 2. Mini display group (repositioned to Left on Standard, Center on Dual & Plus)
+        // 2. Mini display group (Light Custard screen with dark high-contrast typography)
         var displayGo = new GameObject("MiniDisplayGroup");
         displayGo.transform.SetParent(_cardRoot.transform, false);
         _miniDisplayRoot = displayGo.transform;
@@ -3197,11 +3265,11 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         SetRendererColor(_miniDisplayRenderer, DisplayNormalBg);
 
         _miniDisplayTitle = CreateWorldText("MiniDisplayTitle", _miniDisplayRoot,
-            new Vector3(0f, 0.044f, -0.0078f), new Vector2(0.124f, 0.026f), 0.145f, new Color(0.62f, 0.80f, 0.92f, 1f));
+            new Vector3(0f, 0.044f, -0.0078f), new Vector2(0.124f, 0.026f), 0.145f, DisplayTitleColor);
         _miniDisplayTitle.fontStyle = TMPro.FontStyles.Bold;
 
         _miniDisplayValue = CreateWorldText("MiniDisplayValue", _miniDisplayRoot,
-            new Vector3(0f, -0.010f, -0.0078f), new Vector2(0.124f, 0.084f), 0.15f, Color.white);
+            new Vector3(0f, -0.010f, -0.0078f), new Vector2(0.124f, 0.084f), 0.15f, DisplayTextColor);
         _miniDisplayValue.fontStyle = TMPro.FontStyles.Bold;
 
         // 3. Pooled Tear Slots (up to 4 for Plus Card)
@@ -3213,6 +3281,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             var padRenderer = pad.AddComponent<MeshRenderer>();
             padRenderer.sharedMaterial = litMat;
             SetRendererColor(padRenderer, AnchorPadColor);
+            _padRenderers.Add(padRenderer);
 
             var anchorGo = new GameObject("StringAnchor_" + i);
             anchorGo.transform.SetParent(_cardRoot.transform, false);
@@ -3242,40 +3311,44 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             });
         }
 
-        // 4. Shared active string & arcs
-        _stringRenderer = CreateLine("PullString", unlitMat, 2);
-        _xArcLine = CreateLine("HorizontalArc", unlitMat, ArcSegments + 1);
-        _yArcLine = CreateLine("VerticalArc", unlitMat, ArcSegments + 1);
+        // 4. Shared active string, halo, arcs, floating pill labels & arc pointer beads
+        _stringHaloRenderer = CreateLine("PullStringHalo", lineMat, 2);
+        _stringRenderer = CreateLine("PullString", lineMat, 2);
+        _xArcLine = CreateLine("HorizontalArc", lineMat, ArcSegments + 1);
+        _yArcLine = CreateLine("VerticalArc", lineMat, ArcSegments + 1);
 
         _continuousLabel = CreateWorldText("ContinuousValueLabel", _widgetRoot.transform,
-            Vector3.zero, new Vector2(0.24f, 0.06f), 0.22f, Color.white);
+            Vector3.zero, new Vector2(0.24f, 0.06f), 0.20f, Color.white, withPill: true);
         _continuousLabel.fontStyle = TMPro.FontStyles.Bold;
         _continuousLabel.gameObject.SetActive(false);
 
         _xContinuousReadout = CreateWorldText("XContinuousReadout", _widgetRoot.transform,
-            Vector3.zero, new Vector2(0.22f, 0.05f), 0.21f, Color.white);
+            Vector3.zero, new Vector2(0.22f, 0.05f), 0.19f, Color.white, withPill: true);
         _xContinuousReadout.fontStyle = TMPro.FontStyles.Bold;
         _xContinuousReadout.gameObject.SetActive(false);
 
         _yContinuousReadout = CreateWorldText("YContinuousReadout", _widgetRoot.transform,
-            Vector3.zero, new Vector2(0.22f, 0.05f), 0.21f, Color.white);
+            Vector3.zero, new Vector2(0.22f, 0.05f), 0.19f, Color.white, withPill: true);
         _yContinuousReadout.fontStyle = TMPro.FontStyles.Bold;
         _yContinuousReadout.gameObject.SetActive(false);
+
+        _xArcPointerBead = CreateMarkerSphere("XArcPointerBead", litMat, out _xArcPointerBeadRenderer);
+        _yArcPointerBead = CreateMarkerSphere("YArcPointerBead", litMat, out _yArcPointerBeadRenderer);
     }
 
     private void EnsureLengthPoolSize(int count)
     {
         Material litMat = GetLitMaterial();
-        Material unlitMat = GetUnlitMaterial();
+        Material lineMat = GetLineMaterial();
         while (_lengthSpheres.Count < count)
         {
             int idx = _lengthSpheres.Count;
             _lengthSpheres.Add(CreateMarkerSphere("LengthSphere_" + idx, litMat, out var renderer));
             _lengthSphereRenderers.Add(renderer);
-            _lengthTicks.Add(CreateLine("LengthTick_" + idx, unlitMat, 2));
+            _lengthTicks.Add(CreateLine("LengthTick_" + idx, lineMat, 2));
 
             var label = CreateWorldText("LengthLabel_" + idx, _widgetRoot.transform,
-                Vector3.zero, new Vector2(0.18f, 0.05f), 0.20f, Color.white);
+                Vector3.zero, new Vector2(0.18f, 0.05f), 0.19f, Color.white, withPill: true);
             label.fontStyle = TMPro.FontStyles.Bold;
             label.gameObject.SetActive(false);
             _lengthLabels.Add(label);
@@ -3294,16 +3367,16 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         string prefix, int count)
     {
         Material litMat = GetLitMaterial();
-        Material unlitMat = GetUnlitMaterial();
+        Material lineMat = GetLineMaterial();
         while (spheres.Count < count)
         {
             int idx = spheres.Count;
             spheres.Add(CreateMarkerSphere(prefix + "Sphere_" + idx, litMat, out var renderer));
             renderers.Add(renderer);
-            ticks.Add(CreateLine(prefix + "Tick_" + idx, unlitMat, 2));
+            ticks.Add(CreateLine(prefix + "Tick_" + idx, lineMat, 2));
 
             var label = CreateWorldText(prefix + "Label_" + idx, _widgetRoot.transform,
-                Vector3.zero, new Vector2(0.20f, 0.05f), 0.16f, Color.white);
+                Vector3.zero, new Vector2(0.20f, 0.05f), 0.16f, Color.white, withPill: true);
             label.fontStyle = TMPro.FontStyles.Bold;
             label.gameObject.SetActive(false);
             labels.Add(label);
@@ -3337,7 +3410,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         return sphereGo;
     }
 
-    private TMPro.TextMeshPro CreateWorldText(string name, Transform parent, Vector3 localPos, Vector2 size, float fontSize, Color color)
+    private TMPro.TextMeshPro CreateWorldText(
+        string name, Transform parent, Vector3 localPos, Vector2 size, float fontSize, Color color, bool withPill = false)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -3353,7 +3427,128 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         tmp.overflowMode = TMPro.TextOverflowModes.Overflow;
         tmp.color = color;
         tmp.rectTransform.sizeDelta = size;
+
+        if (withPill)
+        {
+            EnsureLabelPillSprite();
+            var pillGo = new GameObject("PillBg");
+            pillGo.transform.SetParent(go.transform, false);
+            pillGo.transform.localPosition = new Vector3(0f, 0f, 0.002f);
+            var sr = pillGo.AddComponent<SpriteRenderer>();
+            sr.sprite = _labelPillSprite;
+            sr.drawMode = SpriteDrawMode.Sliced;
+            sr.color = LabelPillNormalBg;
+            sr.sortingOrder = -1;
+            _labelPills[tmp] = sr;
+        }
+
         return tmp;
+    }
+
+    private void UpdateLabelPill(TMPro.TextMeshPro label, Color bgColor)
+    {
+        if (label == null || !_labelPills.TryGetValue(label, out var sr) || sr == null) return;
+        if (string.IsNullOrEmpty(label.text))
+        {
+            sr.enabled = false;
+            return;
+        }
+
+        sr.enabled = true;
+        sr.color = bgColor;
+        label.ForceMeshUpdate();
+        Bounds b = label.textBounds;
+        float w = b.size.x > 0.001f ? b.size.x : label.GetPreferredValues(label.text).x;
+        float h = b.size.y > 0.001f ? b.size.y : label.GetPreferredValues(label.text).y;
+        sr.size = new Vector2(Mathf.Max(0.028f, w + 0.016f), Mathf.Max(0.018f, h + 0.009f));
+    }
+
+    private void EnsureLabelPillSprite()
+    {
+        if (_labelPillSprite != null) return;
+        const int size = 64;
+        const int radius = 18;
+        _labelPillTex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "VRLabelPillRounded",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        var pixels = new Color32[size * size];
+        float r = radius;
+        float max = size - 1f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Max(r - x, 0f, x - (max - r));
+                float dy = Mathf.Max(r - y, 0f, y - (max - r));
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                float alpha = Mathf.Clamp01(r + 0.5f - dist);
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+            }
+        }
+        _labelPillTex.SetPixels32(pixels);
+        _labelPillTex.Apply(false, true);
+        _labelPillSprite = Sprite.Create(
+            _labelPillTex,
+            new Rect(0f, 0f, size, size),
+            new Vector2(0.5f, 0.5f),
+            2000f,
+            0u,
+            SpriteMeshType.FullRect,
+            new Vector4(radius, radius, radius, radius));
+    }
+
+    private void DrawSemicircleArcGradient(
+        LineRenderer line, Vector3 center, Vector3 axisDir, Vector3 outwardDir, float radius, Gradient gradient, float width = 0.0045f)
+    {
+        if (line == null) return;
+        line.positionCount = ArcSegments + 1;
+        for (int i = 0; i <= ArcSegments; i++)
+        {
+            float angle = (float)i / ArcSegments * 180f;
+            Vector3 dir = PullStringEvaluator.DirectionFromAxisAngle(angle, axisDir, outwardDir);
+            line.SetPosition(i, center + dir * radius);
+        }
+        line.widthMultiplier = width;
+        line.SetPropertyBlock(null);
+        line.colorGradient = gradient;
+    }
+
+    private Gradient GetCccHueGradient()
+    {
+        if (_cccHueGradient != null) return _cccHueGradient;
+        _cccHueGradient = new Gradient();
+        _cccHueGradient.SetKeys(
+            new[]
+            {
+                new GradientColorKey(PullStringEvaluator.HslToRgb(0f, 1f, 0.5f), 0.00f),
+                new GradientColorKey(PullStringEvaluator.HslToRgb(60f, 1f, 0.5f), 0.17f),
+                new GradientColorKey(PullStringEvaluator.HslToRgb(120f, 1f, 0.5f), 0.33f),
+                new GradientColorKey(PullStringEvaluator.HslToRgb(180f, 1f, 0.5f), 0.50f),
+                new GradientColorKey(PullStringEvaluator.HslToRgb(240f, 1f, 0.5f), 0.67f),
+                new GradientColorKey(PullStringEvaluator.HslToRgb(300f, 1f, 0.5f), 0.83f),
+                new GradientColorKey(PullStringEvaluator.HslToRgb(360f, 1f, 0.5f), 1.00f)
+            },
+            new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.95f, 1f) });
+        return _cccHueGradient;
+    }
+
+    private Gradient GetCccLumGradient()
+    {
+        if (_cccLumGradient != null) return _cccLumGradient;
+        _cccLumGradient = new Gradient();
+        _cccLumGradient.SetKeys(
+            new[]
+            {
+                new GradientColorKey(new Color(0.08f, 0.10f, 0.14f, 1f), 0.00f),
+                new GradientColorKey(new Color(0.55f, 0.60f, 0.66f, 1f), 0.50f),
+                new GradientColorKey(Color.white, 1.00f)
+            },
+            new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.95f, 1f) });
+        return _cccLumGradient;
     }
 
     private static void FaceHead(Transform t, Vector3 pos, Vector3 headPos)
@@ -3391,7 +3586,9 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         {
             Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _runtimeLitMat = new Material(shader) { name = "RuntimeFurnitureHandleLit" };
-            _runtimeLitMat.SetFloat("_Smoothness", 0.35f);
+            _runtimeLitMat.SetFloat("_Smoothness", 0.58f);
+            _runtimeLitMat.SetFloat("_Metallic", 0.12f);
+            _runtimeLitMat.EnableKeyword("_EMISSION");
         }
         return _runtimeLitMat;
     }
@@ -3408,12 +3605,36 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         return _runtimeUnlitMat;
     }
 
-    private void SetRendererColor(Renderer renderer, Color color)
+    private Material GetLineMaterial()
+    {
+        if (_runtimeLineMat == null)
+        {
+            Shader shader = Shader.Find("Sprites/Default")
+                ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                ?? Shader.Find("Universal Render Pipeline/Unlit");
+            _runtimeLineMat = new Material(shader) { name = "RuntimeFurnitureLineVertexColor" };
+        }
+        return _runtimeLineMat;
+    }
+
+    private void SetRendererColor(Renderer renderer, Color color, float emissionStrength = 0f)
     {
         if (renderer == null) return;
+        if (renderer is LineRenderer line)
+        {
+            line.SetPropertyBlock(null);
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(color, 0f), new GradientColorKey(color, 1f) },
+                new[] { new GradientAlphaKey(color.a, 0f), new GradientAlphaKey(color.a, 1f) });
+            line.colorGradient = grad;
+            return;
+        }
+
         _propBlock.Clear();
         _propBlock.SetColor("_BaseColor", color);
         _propBlock.SetColor("_Color", color);
+        _propBlock.SetColor("_EmissionColor", color * emissionStrength);
         renderer.SetPropertyBlock(_propBlock);
     }
 
@@ -3437,6 +3658,9 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         _cyclePrevButton?.Dispose();
         if (_runtimeLitMat != null) Destroy(_runtimeLitMat);
         if (_runtimeUnlitMat != null) Destroy(_runtimeUnlitMat);
+        if (_runtimeLineMat != null) Destroy(_runtimeLineMat);
+        if (_labelPillSprite != null) Destroy(_labelPillSprite);
+        if (_labelPillTex != null) Destroy(_labelPillTex);
         base.OnDestroy();
     }
 
@@ -3452,12 +3676,19 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         _miniDisplayTitle = null;
         _miniDisplayValue = null;
         _stringRenderer = null;
+        _stringHaloRenderer = null;
         _xArcLine = null;
         _yArcLine = null;
         _continuousLabel = null;
         _xContinuousReadout = null;
         _yContinuousReadout = null;
+        _xArcPointerBead = null;
+        _xArcPointerBeadRenderer = null;
+        _yArcPointerBead = null;
+        _yArcPointerBeadRenderer = null;
+        _labelPills.Clear();
         _slots.Clear();
+        _padRenderers.Clear();
         _lengthSpheres.Clear();
         _lengthSphereRenderers.Clear();
         _lengthTicks.Clear();
