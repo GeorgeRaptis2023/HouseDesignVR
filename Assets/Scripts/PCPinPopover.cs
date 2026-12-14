@@ -104,6 +104,7 @@ public class PCPinPopover : MonoBehaviour
         _submitAction.Enable();
 
         SharedScenePins.Instance.SetPCSelectedPin(pinId);
+        SoundEffectsManager.PlayPinReclick(worldPos);
         return true;
     }
 
@@ -207,7 +208,8 @@ public class PCPinPopover : MonoBehaviour
     {
         if (SharedScenePins.Instance != null && SharedScenePins.Instance.PingPin(_pinId))
         {
-            SoundEffectsManager.PlayUIClick();
+            Vector3 pinPos = SharedScenePins.Instance.TryGetPin(_pinId, out var p) ? p.Position : Vector3.zero;
+            SoundEffectsManager.PlayPinPing(pinPos);
             SetStatus("Pinged VR!", 1.8f);
         }
         _noteInput?.ActivateInputField();
@@ -217,8 +219,9 @@ public class PCPinPopover : MonoBehaviour
     {
         if (SharedScenePins.Instance != null)
         {
+            Vector3 pinPos = SharedScenePins.Instance.TryGetPin(_pinId, out var p) ? p.Position : Vector3.zero;
             SharedScenePins.Instance.DeletePin(_pinId);
-            SoundEffectsManager.PlayUIClick();
+            SoundEffectsManager.PlayPinDelete(pinPos);
         }
         Close();
     }

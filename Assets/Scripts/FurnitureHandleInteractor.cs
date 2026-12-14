@@ -302,6 +302,78 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private Color GetPreferredKnobColor(Color fallback) =>
         _hasCustomCccColor ? PullStringEvaluator.HslToRgb(_savedHue, _savedSat, _savedLum) : fallback;
 
+    // Pull-string SFX state tracking
+    private int _sfxLastDiscreteRegion = -1;
+    private int _sfxLastXStep;
+    private int _sfxLastYStep;
+    private int _sfxLastContLenBucket = int.MinValue;
+    private int _sfxLastContXBucket = int.MinValue;
+    private int _sfxLastContYBucket = int.MinValue;
+    private PullBoundState _sfxLastBoundState = PullBoundState.InRange;
+    private bool _sfxWasCancelArmed;
+    private bool _sfxWasBlocked;
+    private bool _sfxWasInvalid;
+
+    private void ResetPullSfxState()
+    {
+        _sfxLastDiscreteRegion = -1;
+        _sfxLastXStep = 0;
+        _sfxLastYStep = 0;
+        _sfxLastContLenBucket = int.MinValue;
+        _sfxLastContXBucket = int.MinValue;
+        _sfxLastContYBucket = int.MinValue;
+        _sfxLastBoundState = PullBoundState.InRange;
+        _sfxWasCancelArmed = false;
+        _sfxWasBlocked = false;
+        _sfxWasInvalid = false;
+    }
+
+    private static void CheckDiscreteTick(ref int lastIndex, int currentIndex, int totalCount, Vector3 pos)
+    {
+        if (currentIndex == lastIndex) return;
+        lastIndex = currentIndex;
+        if (currentIndex < 0) return;
+        float t = totalCount > 1 ? Mathf.Clamp01((float)currentIndex / (totalCount - 1)) : 0.5f;
+        SoundEffectsManager.PlayStringDiscreteTick(pos, t);
+    }
+
+    private static void CheckSignedStepTick(ref int lastStep, int currentStep, int maxAbsStep, Vector3 pos)
+    {
+        if (currentStep == lastStep) return;
+        lastStep = currentStep;
+        float t = maxAbsStep > 0 ? Mathf.InverseLerp(-maxAbsStep, maxAbsStep, currentStep) : 0.5f;
+        SoundEffectsManager.PlayStringDiscreteTick(pos, t);
+    }
+
+    private static void CheckContinuousTick(ref int lastBucket, float value, float stepSize, float minVal, float maxVal, Vector3 pos)
+    {
+        int bucket = Mathf.FloorToInt(value / stepSize);
+        if (lastBucket == int.MinValue) { lastBucket = bucket; return; }
+        if (bucket != lastBucket)
+        {
+            lastBucket = bucket;
+            SoundEffectsManager.PlayStringContinuousTick(pos, Mathf.InverseLerp(minVal, maxVal, value));
+        }
+    }
+
+    private void CheckPullAlertSfx(bool cancelArmed, bool blocked, bool invalid, PullBoundState boundState, Vector3 pos)
+    {
+        if ((cancelArmed && !_sfxWasCancelArmed) || (blocked && !_sfxWasBlocked) || (invalid && !_sfxWasInvalid))
+        {
+            SoundEffectsManager.PlayStringCancelArmed(pos);
+        }
+
+        if (!cancelArmed && !blocked && boundState != _sfxLastBoundState && boundState != PullBoundState.InRange)
+        {
+            SoundEffectsManager.PlayStringLimitBump(pos, boundState == PullBoundState.AboveMax);
+        }
+
+        _sfxWasCancelArmed = cancelArmed;
+        _sfxWasBlocked = blocked;
+        _sfxWasInvalid = invalid;
+        _sfxLastBoundState = boundState;
+    }
+
     private void ApplyPadColors(Color? overrideColor = null)
     {
         Color padCol = overrideColor ?? GetPreferredKnobColor(AnchorPadColor);
@@ -438,6 +510,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 int next = ((int)_iteration + delta + IterationCount) % IterationCount;
                 _iteration = (ShowcaseIteration)next;
                 ApplyCurrentIterationLayout(smoothReturnIfReceded: true);
+                SoundEffectsManager.PlayCardToggle(delta > 0);
             }
         }
 
@@ -626,6 +699,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         SyncActivePinState();
         HideAllActivePullVisuals();
         UpdatePinIdleVisuals();
+        SoundEffectsManager.PlayPinReclick(pinTarget.Record.Position);
     }
 
     private static TearSpec CreatePinSlotSpec(bool hasPrefabs)
@@ -702,6 +776,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
         HideAllActivePullVisuals();
         UpdateCCCIdleVisuals();
+        SoundEffectsManager.PlayStringCardOpen(_cardSpawnPos);
     }
 
     private void PositionCardInFrontOfHead(Ray aimRay)
@@ -751,10 +826,12 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         PositionCardInFrontOfHead(aimRay);
 
         ApplyCurrentIterationLayout(smoothReturnIfReceded: false);
+        SoundEffectsManager.PlayStringCardOpen(_cardSpawnPos);
     }
 
     private void CloseCard()
     {
+        if (IsCardOpen) SoundEffectsManager.PlayStringCardClose(_cardSpawnPos);
         if (_pulling) EndPull(commit: false);
         if (_target != null) _target.ClearLocalCompositePreview();
         ClearPinPreview();
@@ -1002,6 +1079,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         var activeSlot = _slots[_activeSlotIndex];
         _grabInitialHandRot = _rightHand.rotation;
         _grabOffset = Quaternion.Inverse(_rightHand.rotation) * (activeSlot.TeardropTransform.position - _rightHand.position);
+        ResetPullSfxState();
+        SoundEffectsManager.PlayStringGrab(activeSlot.TeardropTransform.position);
 
         if (_rightInteractor != null && !_rightSuppressed)
         {
@@ -1262,6 +1341,24 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         bool useProtractor = UseProtractorDisplay;
         float arcRadius = useProtractor ? _fixedArcRadius : Mathf.Clamp(stringLen, _minArcRadius, _maxArcRadius);
         UpdateRadialArcs(spec, visualAnchor, cardRight, cardUp, cardOutward, arcRadius, showString && anglesActive, useProtractor);
+
+        if (!_cancelArmed && !isInvalid && lengthSelecting)
+        {
+            if (spec.IsContinuousLength)
+                CheckContinuousTick(ref _sfxLastContLenBucket, _liveAppliedSize, 0.05f, NetworkFurnitureCustomizer.MinSize, NetworkFurnitureCustomizer.MaxSize, visualTipPos);
+            else
+                CheckDiscreteTick(ref _sfxLastDiscreteRegion, _lastDiscreteLenEval.ActiveRegion, LengthOptionCount(spec.LengthAxis), visualTipPos);
+
+            if (spec.XAxis == AxisBinding.ContinuousSmoothRotation)
+                CheckContinuousTick(ref _sfxLastContXBucket, _lastXContinuousEval.Value, 15f, -180f, 180f, visualTipPos);
+            else if (spec.XAxis != AxisBinding.None)
+                CheckSignedStepTick(ref _sfxLastXStep, _lastXDiscreteEval.StepOffset, 4, visualTipPos);
+
+            if (spec.YAxis != AxisBinding.None)
+                CheckSignedStepTick(ref _sfxLastYStep, _lastYDiscreteEval.StepOffset, 4, visualTipPos);
+        }
+        CheckPullAlertSfx(_cancelArmed, _sizeBlocked || _modelBlocked || _rotationBlocked, isInvalid,
+            spec.IsContinuousLength ? _lastContinuousLenEval.BoundState : PullBoundState.InRange, visualTipPos);
 
         // --- H. Screen Display ---
         UpdateActiveMiniDisplay(slot, isInvalid, lengthSelecting);
@@ -2172,6 +2269,13 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
         UpdateCCCSaturationLabel(visualAnchor, pullDir, stringLen, _lastContinuousLenEval.BoundState, _liveSat, _cancelArmed);
         UpdateCCCRadialArcs(visualAnchor, cardRight, cardUp, cardOutward, _fixedArcRadius, showString, pureHueColor, _cancelArmed);
+        if (!_cancelArmed)
+        {
+            CheckContinuousTick(ref _sfxLastContLenBucket, _liveSat, 0.06f, 0f, 1f, visualTipPos);
+            CheckContinuousTick(ref _sfxLastContXBucket, _liveHue, 18f, 0f, 360f, visualTipPos);
+            CheckContinuousTick(ref _sfxLastContYBucket, _liveLum, 0.06f, 0f, 1f, visualTipPos);
+        }
+        CheckPullAlertSfx(_cancelArmed, false, false, _lastContinuousLenEval.BoundState, visualTipPos);
         UpdateCCCDisplay(displayColor, _liveHue, _liveSat, _liveLum, _cancelArmed);
     }
 
@@ -2359,6 +2463,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             _lastDiscreteLenEval.ReachedRegionCount, _lastDiscreteLenEval.ActiveRegion, isRed,
             useProtractor: true, stepSizeOverride: catStep);
 
+        if (!isRed && !isInvalid && lengthSelecting)
+            CheckDiscreteTick(ref _sfxLastDiscreteRegion, _lastDiscreteLenEval.ActiveRegion, optionCount, visualTipPos);
+        CheckPullAlertSfx(isRed, false, isInvalid, PullBoundState.InRange, visualTipPos);
+
         if (_miniDisplayTitle != null)
         {
             _miniDisplayTitle.text = deleteArmed ? "PIN · DELETE" : "PIN · CAT";
@@ -2528,6 +2636,14 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
         UpdateRadialArcs(spec, visualAnchor, cardRight, cardUp, cardOutward, _fixedArcRadius,
             showString && lengthSelecting && !isInvalid, useProtractor: true);
+
+        if (!_cancelArmed && !isInvalid && lengthSelecting)
+        {
+            CheckDiscreteTick(ref _sfxLastDiscreteRegion, _lastDiscreteLenEval.ActiveRegion, _pinPrefabs.Count, visualTipPos);
+            CheckContinuousTick(ref _sfxLastContXBucket, _lastXContinuousEval.Value, 15f, -180f, 180f, visualTipPos);
+            CheckSignedStepTick(ref _sfxLastYStep, _lastYDiscreteEval.StepOffset, 2, visualTipPos);
+        }
+        CheckPullAlertSfx(_cancelArmed, _pinPreviewBlocked, isInvalid, PullBoundState.InRange, visualTipPos);
 
         if (_miniDisplayTitle != null)
         {
@@ -2982,6 +3098,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 _savedSat = _liveSat;
                 _savedLum = _liveLum;
                 _hasCustomCccColor = true;
+                SoundEffectsManager.PlayStringCommit(_cardSpawnPos);
             }
             else
             {
@@ -3031,7 +3148,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 if (shouldDelete)
                 {
                     SharedScenePins.Instance.RequestVRDeletePin(_targetPinId);
-                    SoundEffectsManager.PlayUIClick();
+                    SoundEffectsManager.PlayPinDelete(_cardSpawnPos);
                     CloseCard();
                     return;
                 }
@@ -3041,6 +3158,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                     _pinCommitWaiting = true;
                     _pinCommitDeadline = Time.unscaledTimeAsDouble + 4.0;
                     SharedScenePins.Instance.RequestVRSelectCategory(_targetPinId, _pinRevision, _pinCategories[catIndex]);
+                    SoundEffectsManager.PlayStringCommit(_cardSpawnPos);
                 }
 
                 if (IsCardOpen && _slots.Count > 0)
@@ -3073,6 +3191,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 _pinCommitDeadline = Time.unscaledTimeAsDouble + 5.0;
                 SharedScenePins.Instance.RequestCommitPinSelection(
                     _targetPinId, _pinRevision, commitEntry.Id, commitYaw, commitFinish);
+                SoundEffectsManager.PlayStringCommit(_cardSpawnPos);
             }
             else
             {
@@ -3114,6 +3233,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             if (commitSize.HasValue) { _optSize = commitSize.Value; _optDeadline = Time.unscaledTimeAsDouble + 1.5; }
 
             _target.RequestApplyComposite(commitFinish, commitTint, commitModel, commitSize, commitYaw, _liveSnapYaw);
+            SoundEffectsManager.PlayStringCommit(_target.transform.position);
         }
         else
         {

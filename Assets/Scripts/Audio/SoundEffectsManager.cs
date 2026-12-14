@@ -47,6 +47,20 @@ public class SoundEffectsManager : MonoBehaviour
     [SerializeField] private AudioClip _lightToggleClip;
     [SerializeField] private AudioClip _errorClip;
 
+    [Header("Pin Clips (Optional - fallback to existing clips if empty)")]
+    [SerializeField] private AudioClip _pinModeClip;
+    [SerializeField] private AudioClip _pinReclickClip;
+    [SerializeField] private AudioClip _pinPingClip;
+    [SerializeField] private AudioClip _pinDeleteClip;
+
+    [Header("VR Pull-String Clips (Optional - fallback to existing clips if empty)")]
+    [SerializeField] private AudioClip _stringGrabClip;
+    [SerializeField] private AudioClip _stringDiscreteTickClip;
+    [SerializeField] private AudioClip _stringContinuousTickClip;
+    [SerializeField] private AudioClip _stringLimitBumpClip;
+    [SerializeField] private AudioClip _stringCommitClip;
+    [SerializeField] private AudioClip _stringCancelClip;
+
     private readonly List<AudioSource> _pool = new List<AudioSource>();
     private readonly Dictionary<AudioClip, double> _lastWorldPlayAt = new Dictionary<AudioClip, double>();
     private readonly Dictionary<SoundCue, double> _lastCuePlayAt = new Dictionary<SoundCue, double>();
@@ -60,6 +74,7 @@ public class SoundEffectsManager : MonoBehaviour
     private int _nextPoolIndex;
     private float _nextTypingTime;
     private float _nextErrorTime;
+    private double _nextContinuousTickTime;
 
     public static SoundEffectsManager Instance { get; private set; }
     public SoundLibrary Library => null;
@@ -219,6 +234,18 @@ public class SoundEffectsManager : MonoBehaviour
 
     #region 4. Core Playback & Pool
 
+    private static AudioClip FirstClip(AudioClip primary, AudioClip fallbackA = null, AudioClip[] fallbackArray = null, AudioClip fallbackB = null)
+    {
+        if (primary != null) return primary;
+        if (fallbackA != null) return fallbackA;
+        if (fallbackArray != null && fallbackArray.Length > 0)
+        {
+            AudioClip pick = fallbackArray[Random.Range(0, fallbackArray.Length)];
+            if (pick != null) return pick;
+        }
+        return fallbackB;
+    }
+
     private void PlayClip2D(AudioClip[] clips, float volume, float pitchBase, float pitchSpread)
     {
         if (clips == null || clips.Length == 0) return;
@@ -232,14 +259,22 @@ public class SoundEffectsManager : MonoBehaviour
         _uiSource.PlayOneShot(clip, volume * _sfxMasterVolume);
     }
 
-    private void PlayClipAt(AudioClip clip, Vector3 worldPosition, float volume, float pitchSpread)
+    private void PlayClipAt(
+        AudioClip clip,
+        Vector3 worldPosition,
+        float volume,
+        float pitchSpread,
+        float pitchBase = 1f,
+        float minIntervalOverride = -1f,
+        float spatialBlend = 0.9f)
     {
         if (clip == null || _pool.Count == 0) return;
 
+        float interval = minIntervalOverride >= 0f ? minIntervalOverride : _worldMinInterval;
         double now = Time.unscaledTimeAsDouble;
-        if (_worldMinInterval > 0f &&
+        if (interval > 0f &&
             _lastWorldPlayAt.TryGetValue(clip, out double last) &&
-            now - last < _worldMinInterval)
+            now - last < interval)
         {
             return;
         }
@@ -247,10 +282,10 @@ public class SoundEffectsManager : MonoBehaviour
 
         AudioSource source = AcquirePoolSource();
         source.transform.position = worldPosition;
-        source.spatialBlend = 0.9f;
-        source.minDistance = 2f;
+        source.spatialBlend = spatialBlend;
+        source.minDistance = 1.5f;
         source.maxDistance = 30f;
-        source.pitch = 1f + Random.Range(-pitchSpread, pitchSpread);
+        source.pitch = Mathf.Clamp(pitchBase + Random.Range(-pitchSpread, pitchSpread), 0.45f, 2.2f);
         source.volume = Mathf.Clamp01(volume * _sfxMasterVolume);
         source.clip = clip;
         source.Play();
@@ -316,9 +351,6 @@ public class SoundEffectsManager : MonoBehaviour
         Instance.PlayClip2D(Instance._errorClip, volume: 0.70f, pitchBase: 1f, pitchSpread: 0.03f);
     }
 
-    public static void PlayPinPlace(Vector3 position) =>
-        Instance?.PlayClipAt(Instance._pinPlaceClip, position, volume: 0.90f, pitchSpread: 0.05f);
-
     public static void PlayNotePublished(Vector3 position) =>
         Instance?.PlayClipAt(Instance._notePublishClip, position, volume: 0.85f, pitchSpread: 0.04f);
 
@@ -327,6 +359,101 @@ public class SoundEffectsManager : MonoBehaviour
 
     public static void PlayVRTeleport(Vector3 position) =>
         Instance?.PlayClipAt(Instance._vrTeleportClip, position, volume: 0.80f, pitchSpread: 0.03f);
+
+    // --- PIN SFX ---
+    public static void PlayPinModeToggle(bool entering)
+    {
+        if (Instance == null) return;
+        AudioClip clip = FirstClip(Instance._pinModeClip, Instance._modeToggleClip, Instance._uiClickClips);
+        Instance.PlayClip2D(clip, volume: 0.70f, pitchBase: entering ? 1.12f : 0.88f, pitchSpread: 0.02f);
+    }
+
+    public static void PlayPinPlace(Vector3 position) =>
+        Instance?.PlayClipAt(Instance._pinPlaceClip, position, volume: 0.90f, pitchSpread: 0.05f);
+
+    public static void PlayPinReclick(Vector3 position)
+    {
+        if (Instance == null) return;
+        AudioClip clip = FirstClip(Instance._pinReclickClip, Instance._cardToggleClip, Instance._uiClickClips);
+        Instance.PlayClipAt(clip, position, volume: 0.75f, pitchSpread: 0.03f, pitchBase: 1.06f, spatialBlend: 0.65f);
+    }
+
+    public static void PlayPinPing(Vector3 position)
+    {
+        if (Instance == null) return;
+        AudioClip clip = FirstClip(Instance._pinPingClip, Instance._sendToVrClip, Instance._uiClickClips);
+        Instance.PlayClipAt(clip, position, volume: 0.88f, pitchSpread: 0.02f, pitchBase: 1.05f, spatialBlend: 0.55f);
+    }
+
+    public static void PlayPinDelete(Vector3 position)
+    {
+        if (Instance == null) return;
+        AudioClip clip = FirstClip(Instance._pinDeleteClip, Instance._menuCloseClip, fallbackB: Instance._errorClip);
+        Instance.PlayClipAt(clip, position, volume: 0.80f, pitchSpread: 0.03f, pitchBase: 0.82f, spatialBlend: 0.65f);
+    }
+
+    // --- VR PULL-STRING SFX ---
+    public static void PlayStringCardOpen(Vector3 position)
+    {
+        if (Instance == null) return;
+        AudioClip clip = FirstClip(Instance._menuOpenClip, Instance._cardToggleClip, Instance._uiClickClips);
+        Instance.PlayClipAt(clip, position, volume: 0.62f, pitchSpread: 0.02f, pitchBase: 1.06f, spatialBlend: 0.70f);
+    }
+
+    public static void PlayStringCardClose(Vector3 position)
+    {
+        if (Instance == null) return;
+        AudioClip clip = FirstClip(Instance._menuCloseClip, Instance._menuOpenClip, Instance._uiClickClips);
+        Instance.PlayClipAt(clip, position, volume: 0.52f, pitchSpread: 0.02f, pitchBase: 0.88f, spatialBlend: 0.70f);
+    }
+
+    public static void PlayStringGrab(Vector3 position)
+    {
+        if (Instance == null) return;
+        AudioClip clip = FirstClip(Instance._stringGrabClip, Instance._objectGrabClip, Instance._uiClickClips);
+        Instance.PlayClipAt(clip, position, volume: 0.68f, pitchSpread: 0.03f, pitchBase: 1.08f, spatialBlend: 0.75f);
+    }
+
+    public static void PlayStringDiscreteTick(Vector3 position, float normalizedT)
+    {
+        if (Instance == null) return;
+        AudioClip clip = FirstClip(Instance._stringDiscreteTickClip, Instance._cardToggleClip, Instance._uiClickClips);
+        float pitch = Mathf.Lerp(0.90f, 1.24f, Mathf.Clamp01(normalizedT));
+        Instance.PlayClipAt(clip, position, volume: 0.58f, pitchSpread: 0.015f, pitchBase: pitch, minIntervalOverride: 0.035f, spatialBlend: 0.75f);
+    }
+
+    public static void PlayStringContinuousTick(Vector3 position, float normalizedT)
+    {
+        if (Instance == null) return;
+        double now = Time.unscaledTimeAsDouble;
+        if (now < Instance._nextContinuousTickTime) return;
+        Instance._nextContinuousTickTime = now + 0.048;
+
+        AudioClip clip = FirstClip(Instance._stringContinuousTickClip, Instance._stringDiscreteTickClip, Instance._uiHoverClips, Instance._cardToggleClip);
+        float pitch = Mathf.Lerp(0.86f, 1.32f, Mathf.Clamp01(normalizedT));
+        Instance.PlayClipAt(clip, position, volume: 0.30f, pitchSpread: 0.01f, pitchBase: pitch, minIntervalOverride: 0.04f, spatialBlend: 0.75f);
+    }
+
+    public static void PlayStringLimitBump(Vector3 position, bool isMax)
+    {
+        if (Instance == null) return;
+        AudioClip clip = FirstClip(Instance._stringLimitBumpClip, Instance._objectImpactClip, Instance._uiClickClips);
+        Instance.PlayClipAt(clip, position, volume: 0.52f, pitchSpread: 0.02f, pitchBase: isMax ? 1.22f : 0.78f, minIntervalOverride: 0.12f, spatialBlend: 0.75f);
+    }
+
+    public static void PlayStringCancelArmed(Vector3 position)
+    {
+        if (Instance == null) return;
+        AudioClip clip = FirstClip(Instance._stringCancelClip, Instance._errorClip);
+        Instance.PlayClipAt(clip, position, volume: 0.58f, pitchSpread: 0.02f, pitchBase: 0.94f, minIntervalOverride: 0.16f, spatialBlend: 0.65f);
+    }
+
+    public static void PlayStringCommit(Vector3 position)
+    {
+        if (Instance == null) return;
+        AudioClip clip = FirstClip(Instance._stringCommitClip, Instance._objectPlaceClip, Instance._uiClickClips);
+        Instance.PlayClipAt(clip, position, volume: 0.76f, pitchSpread: 0.02f, pitchBase: 1.05f, spatialBlend: 0.70f);
+    }
 
     // 2D UI & Feedback Events
     public static void PlayUIClick() =>
