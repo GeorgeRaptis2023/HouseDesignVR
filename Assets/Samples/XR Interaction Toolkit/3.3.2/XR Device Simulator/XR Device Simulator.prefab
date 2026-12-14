@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6598815579406187027}
+  - component: {fileID: 7319405826104729384}
   - component: {fileID: 6598815579406187026}
   - component: {fileID: 8477477680821523469}
   - component: {fileID: 1689558038395899221}
@@ -335,3 +336,15 @@ MonoBehaviour:
       m_ManualQueueTargetFrame: 0
     m_Capture: {fileID: 11400000, guid: 2a7c8ca0feac7cc44a5c225164ef311d, type: 2}
   m_RestingHandExpressionCapture: {fileID: 11400000, guid: 5be099e6e6012c244bb41881b6c0ea07, type: 2}
+--- !u!114 &7319405826104729384
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6598815579406187037}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3e91c4b8f2d46e7b10c5d8a9e3f2b61, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AutoDisableSimulatorOnRealXR

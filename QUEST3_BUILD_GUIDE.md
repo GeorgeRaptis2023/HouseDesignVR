@@ -20,22 +20,26 @@ This guide explains how to build, deploy, and run **HouseDesignVR** with a **Met
 
 With Option 2, **nothing is installed on the Quest 3**. The game runs on Windows and streams to the Quest 3 like a VR display.
 
-Your Unity project is **already configured** for Quest 3 on Windows Standalone (`OpenXR`, `Meta Quest Touch Plus Controller Profile`, and `Meta Quest Body Tracking` are enabled).
+Your Unity project is **already configured** for Quest 3 on Windows Standalone (`OpenXR`, `Meta Quest Touch Plus Controller Profile`, `Oculus Touch Controller Profile` fallback, `Meta Quest Body Tracking`, `AutoXR` startup mode, automatic `XR Device Simulator` disabling when a real headset or `pc`-tagged MPPM player runs, and automatic OpenXR isolation for the `pc`-tagged MPPM player).
 
 ### 1. Connect the Quest 3 to Windows
 1. Install and open the free **Meta Quest Link** app on Windows.
-2. In Meta Quest Link → **Settings → General**, make sure **Meta Quest Link** is set as the active **OpenXR Runtime**.
-3. Put on the Quest 3, connect via **USB-C cable** (or ensure both are on the same fast 5 GHz Wi-Fi for **Air Link**), open **Quick Settings** (click the clock on the dock) → **Link** → select your PC → **Launch**.
+2. In Meta Quest Link → **Settings → General**:
+   - Set **Meta Quest Link** as the active **OpenXR Runtime**.
+   - Turn **Unknown Sources** **ON** (required so Unity Editor Play Mode can stream to the headset).
+3. Put on the Quest 3, connect via **USB-C cable** (or ensure both are on the same fast 5 GHz Wi-Fi for **Air Link**), open **Quick Settings** (click the clock on the dock) → **Link** → select your PC → **Launch** (wait until you see the Quest Link PC VR dashboard before pressing Play in Unity).
 
 ### 2. Run VR + PC
 
 #### Setup A: Same PC using Unity Editor (Quickest for Dev)
-1. In Unity, open **Window → Multiplayer → Multiplayer Play Mode**.
-2. Enable **Player 2**, click **Add Tags to Player**, and add the tag **`pc`**.
-3. Leave the **Main Editor** without the `pc` tag (and keep `NetworkUI → Startup Menu Mode` on `AutoXR`).
-4. Press **Play** in Unity:
-   - **Main Editor** detects Quest Link and opens in **VR Host** mode inside the Quest 3.
-   - **Player 2** (tagged `pc`) opens in **PC Client** mode on your monitor.
+1. Open `Assets/Scenes/SampleScene.unity` in Unity `6000.3.27f2` (make sure the PC has internet access for Unity Relay).
+2. In Unity, open **Window → Multiplayer → Multiplayer Play Mode**.
+3. Enable **Player 2**, click **Add Tags to Player**, and add the tag **`pc`**.
+4. Leave the **Main Editor** untagged (`NetworkUI → Startup Menu Mode` is already set to `AutoXR`).
+5. Press **Play** in Unity:
+   - **Main Editor** initializes OpenXR on Meta Quest Link, automatically disables `XR Device Simulator`, and opens in **VR Host** mode inside the Quest 3.
+   - **Player 2** (tagged `pc`) automatically skips OpenXR initialization (via `MppmDisableXrForPcTag`) and disables `XR Device Simulator`, opening cleanly in **PC Client** mode on your monitor.
+6. Put on the Quest 3, point a Touch Plus controller at **PLAY**, and pull the trigger. Within ~1 second, the `RELAY JOIN CODE...` box in **Player 2** auto-fills over local UDP (`47777`) — click **PLAY** on the monitor to join!
 
 #### Setup B: Same PC using Two `.exe` Builds (No Unity Editor Needed)
 > **Important:** Outside the Unity Editor, the `pc` tag does not exist. Do **not** run the same VR-enabled `.exe` twice on one PC, because both instances will fight over Quest Link / OpenXR.
@@ -134,8 +138,10 @@ On the Windows PC (no VR headset connected):
   - **Windows Defender Firewall**: On first launch on Windows, allow access on **Private networks** when prompted (or allow inbound UDP port `47777`).
   - **Guest / University Wi-Fi**: Many public/campus Wi-Fi networks enable *AP/Client Isolation*, which blocks UDP packets between devices. Use a personal router or phone Wi-Fi hotspot — or type the 6-character code manually (Unity Relay works across any internet connection).
   - **Input box isn't empty or is focused**: Auto-fill intentionally skips filling if text is already in the box or if your cursor is clicked inside it. Clear the box and click outside it to receive the next beacon.
-- **Quest 3 controllers don't point or click**:
-  - Make sure **Meta Quest Touch Plus Controller Profile** is enabled under **XR Plug-in Management → OpenXR** for the **active build tab** (Android for `.apk`, Windows for Link).
+- **Quest 3 controllers don't point or click / headset doesn't track**:
+  - Make sure **Meta Quest Touch Plus Controller Profile** (and **Oculus Touch Controller Profile**) are enabled under **XR Plug-in Management → OpenXR** for the **active build tab** (Android for `.apk`, Windows for Link).
+  - Verify `AutoDisableSimulatorOnRealXR` is attached to `XR Device Simulator` (or disable `XR Device Simulator` manually in the Hierarchy) — an active simulator removes real HMDs from Unity's Input System.
+  - Make sure **Meta Quest Link** is set as the active **OpenXR Runtime**, **Unknown Sources** is **ON**, and **Quest Link** is launched inside the headset *before* pressing Play in Unity.
 - **Game boots into the wrong role (VR vs PC)**:
   - Check `NetworkUI` in `SampleScene` and make sure **Startup Menu Mode** is set to **`AutoXR`** before building.
 - **Audio playing from both apps on 1-PC Option 2**:

@@ -3572,7 +3572,7 @@ MonoBehaviour:
   _menuButtonSpacing: 14
   _menuButtonsLeftMargin: 68
   _menuButtonsYOffset: -45
-  _startupMenuMode: 1
+  _startupMenuMode: 0
   _startupXrRigPrefab: {fileID: 1125305931981537070, guid: 8ec1e8289515af7488e5ec995ebd976e, type: 3}
   _vrMenuDistance: 2.4
   _vrMenuHeightOffset: -0.08

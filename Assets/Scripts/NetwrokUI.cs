@@ -55,6 +55,7 @@ public class NetworkUI : MonoBehaviour
 
     [Header("VR Startup Menu")]
     [SerializeField] private StartupMenuMode _startupMenuMode = StartupMenuMode.AutoXR;
+    public StartupMenuMode StartupMode => _startupMenuMode;
     [SerializeField] private GameObject _startupXrRigPrefab;
     [SerializeField] private float _vrMenuDistance = 2.4f;
     [SerializeField] private float _vrMenuHeightOffset = -0.08f;
