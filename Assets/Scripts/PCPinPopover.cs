@@ -200,7 +200,6 @@ public class PCPinPopover : MonoBehaviour
         {
             SharedScenePins.Instance.UpdatePinNote(pinId, currentNote, out _);
         }
-        SoundEffectsManager.PlayUIClick();
         Close(keepSelection: true);
         _onAssignPrefabs?.Invoke(pinId);
     }
