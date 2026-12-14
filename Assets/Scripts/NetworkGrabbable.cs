@@ -59,6 +59,9 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
         _originalGravity = _body.useGravity;
         // XRI supplies selection and hand attachment only. All actual movement
         // is simulated once on the server, never teleported by a client.
+        // VelocityTracking keeps XRGrabInteractable.SetupRigidbodyGrab from
+        // flipping the VR Host's authoritative Rigidbody to kinematic.
+        _grab.movementType = UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable.MovementType.VelocityTracking;
         _grab.trackPosition = false;
         _grab.trackRotation = false;
         _grab.trackScale = false;
@@ -114,6 +117,7 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
     private void OnVRGrab(UnityEngine.XR.Interaction.Toolkit.SelectEnterEventArgs args)
     {
         if (!IsLocallyHeld) return;
+        if (IsServer && _body.isKinematic) _body.isKinematic = false;
         _requestPending = false;
         _requestInteractor = args.interactorObject;
         Transform attach = _requestInteractor.GetAttachTransform(_grab);
@@ -180,6 +184,7 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
             count++;
         }
         position /= count;
+        if (_body.isKinematic) _body.isKinematic = false;
         Vector3 step = Vector3.ClampMagnitude(position - _body.position, _maxMoveSpeed * Time.fixedDeltaTime);
         step = GrabCollisionUtility.ConstrainTranslation(_box, step, _collisionSkin, _hits);
         _body.linearVelocity = step / Time.fixedDeltaTime;
