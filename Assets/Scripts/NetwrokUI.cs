@@ -1545,22 +1545,23 @@ public class NetworkUI : MonoBehaviour
         var alRect = accentLine.GetComponent<RectTransform>();
         alRect.anchorMin = alRect.anchorMax = new Vector2(0.5f, 0.5f);
         alRect.anchoredPosition = new Vector2(0f, 0f);
-        alRect.sizeDelta = new Vector2(5f, 2600f);
+        alRect.sizeDelta = new Vector2(6f, 2600f);
 
         // Δεύτερη γραμμή: καθαρό λευκό με μικρό κενό δίπλα
         var whiteLine = CreatePanel("WhiteLine", pivotGo.transform, new Color(1f, 1f, 1f, 0.92f), false, raycastTarget: false);
         var wlRect = whiteLine.GetComponent<RectTransform>();
         wlRect.anchorMin = wlRect.anchorMax = new Vector2(0.5f, 0.5f);
-        wlRect.anchoredPosition = new Vector2(9f, 0f);
-        wlRect.sizeDelta = new Vector2(3f, 2600f);
+        wlRect.anchoredPosition = new Vector2(10f, 0f);
+        wlRect.sizeDelta = new Vector2(4f, 2600f);
     }
 
     private static Sprite CreateLeftVignetteSprite(int width, out Texture2D texture)
     {
-        texture = new Texture2D(width, 1, TextureFormat.RGBA32, false)
+        texture = new Texture2D(width, 1, TextureFormat.RGBA32, true)
         {
             name = "LeftPanelVignetteGradient",
-            filterMode = FilterMode.Bilinear,
+            filterMode = FilterMode.Trilinear,
+            anisoLevel = 8,
             wrapMode = TextureWrapMode.Clamp
         };
 
@@ -1575,7 +1576,7 @@ public class NetworkUI : MonoBehaviour
         }
 
         texture.SetPixels32(pixels);
-        texture.Apply(false, true);
+        texture.Apply(true, true);
         return Sprite.Create(texture, new Rect(0f, 0f, width, 1f), new Vector2(0.5f, 0.5f), 100f);
     }
 
@@ -1885,10 +1886,11 @@ public class NetworkUI : MonoBehaviour
 
     private static Sprite CreateRoundedSprite(int size, int radius, out Texture2D texture)
     {
-        texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        texture = new Texture2D(size, size, TextureFormat.RGBA32, true)
         {
             name = "UIRoundedRect",
-            filterMode = FilterMode.Bilinear,
+            filterMode = FilterMode.Trilinear,
+            anisoLevel = 8,
             wrapMode = TextureWrapMode.Clamp
         };
 
@@ -1909,7 +1911,7 @@ public class NetworkUI : MonoBehaviour
         }
 
         texture.SetPixels32(pixels);
-        texture.Apply(false, true);
+        texture.Apply(true, true);
         return Sprite.Create(
             texture,
             new Rect(0f, 0f, size, size),
