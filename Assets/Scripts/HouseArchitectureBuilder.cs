@@ -284,8 +284,8 @@ public static class HouseArchitectureBuilder
             materials.WindowFrame,
             keepCollider: false);
 
-        // Vertical mullions (3 balanced panes for wide windows, 2 for narrower windows)
-        int paneCount = spec.Width >= 2.2f ? 3 : 2;
+        // Vertical mullions (3 balanced panes for wide windows, 2 for medium, 1 clean pane for small bathroom windows)
+        int paneCount = spec.Width >= 2.2f ? 3 : (spec.Width >= 1.4f ? 2 : 1);
         float mullionWidth = 0.045f;
         for (int i = 1; i < paneCount; i++)
         {
@@ -311,6 +311,160 @@ public static class HouseArchitectureBuilder
 
         // Single clean solid collider covering the whole window opening
         var blocker = new GameObject("WindowCollider");
+        blocker.transform.SetParent(root.transform, false);
+        blocker.transform.localPosition = new Vector3(0f, spec.Height * 0.5f, 0f);
+        var col = blocker.AddComponent<BoxCollider>();
+        col.size = new Vector3(spec.Width, spec.Height, spec.WallThickness);
+
+        return root;
+    }
+
+    public static GameObject BuildBalconyDoor(
+        ArchitectureOpeningSpec spec,
+        Transform parent,
+        HouseArchitectureMaterials materials,
+        GameObject customPrefabOverride = null)
+    {
+        if (customPrefabOverride != null)
+        {
+            return BuildFromCustomPrefab(spec, parent, customPrefabOverride, materials, isWindow: true);
+        }
+
+        var root = new GameObject(spec.Name);
+        root.transform.SetParent(parent, false);
+        root.transform.SetPositionAndRotation(spec.BottomCenter, spec.Rotation);
+
+        float frameThickness = 0.065f;
+        float frameDepth = spec.WallThickness + 0.04f;
+        float thresholdHeight = 0.022f;
+        float bottomRailHeight = 0.14f;
+        float innerWidth = Mathf.Max(0.4f, spec.Width - frameThickness * 2f);
+        float innerHeight = Mathf.Max(1.0f, spec.Height - frameThickness - thresholdHeight);
+
+        // Low floor-level threshold track matching the window sill finish (no raised waist sill)
+        CreateBox(
+            "Threshold",
+            root.transform,
+            new Vector3(0f, thresholdHeight * 0.5f, 0f),
+            new Vector3(spec.Width + 0.04f, thresholdHeight, spec.WallThickness + 0.08f),
+            materials.WindowSill,
+            keepCollider: false);
+
+        // Perimeter dark frame members matching BuildWindow
+        CreateBox(
+            "TopFrame",
+            root.transform,
+            new Vector3(0f, spec.Height - frameThickness * 0.5f, 0f),
+            new Vector3(spec.Width, frameThickness, frameDepth),
+            materials.WindowFrame,
+            keepCollider: false);
+
+        CreateBox(
+            "LeftFrame",
+            root.transform,
+            new Vector3(-(spec.Width - frameThickness) * 0.5f, spec.Height * 0.5f, 0f),
+            new Vector3(frameThickness, spec.Height, frameDepth),
+            materials.WindowFrame,
+            keepCollider: false);
+
+        CreateBox(
+            "RightFrame",
+            root.transform,
+            new Vector3((spec.Width - frameThickness) * 0.5f, spec.Height * 0.5f, 0f),
+            new Vector3(frameThickness, spec.Height, frameDepth),
+            materials.WindowFrame,
+            keepCollider: false);
+
+        // Slim lower kick-plate rail above threshold so the opening reads as a glazed balcony door
+        float sashDepth = spec.WallThickness * 0.55f;
+        float kickRailCenterY = thresholdHeight + bottomRailHeight * 0.5f;
+        CreateBox(
+            "BottomKickRail",
+            root.transform,
+            new Vector3(0f, kickRailCenterY, 0f),
+            new Vector3(innerWidth, bottomRailHeight, sashDepth),
+            materials.WindowFrame,
+            keepCollider: false);
+
+        // Double-leaf central meeting stiles (two slim rails with a crisp center reveal)
+        bool doubleLeaf = spec.Width >= 1.5f;
+        float glassBottomY = thresholdHeight + bottomRailHeight;
+        float glassHeight = Mathf.Max(0.4f, spec.Height - frameThickness - glassBottomY);
+        float glassCenterY = glassBottomY + glassHeight * 0.5f;
+
+        if (doubleLeaf)
+        {
+            float stileWidth = 0.042f;
+            float stileGap = 0.008f;
+            float stileOffsetX = (stileWidth + stileGap) * 0.5f;
+            float stileHeight = innerHeight;
+            float stileCenterY = thresholdHeight + stileHeight * 0.5f;
+
+            CreateBox(
+                "CenterStileLeft",
+                root.transform,
+                new Vector3(-stileOffsetX, stileCenterY, 0f),
+                new Vector3(stileWidth, stileHeight, spec.WallThickness * 0.65f),
+                materials.WindowFrame,
+                keepCollider: false);
+
+            CreateBox(
+                "CenterStileRight",
+                root.transform,
+                new Vector3(stileOffsetX, stileCenterY, 0f),
+                new Vector3(stileWidth, stileHeight, spec.WallThickness * 0.65f),
+                materials.WindowFrame,
+                keepCollider: false);
+        }
+
+        // Translucent glazed panels
+        CreateBox(
+            "GlassPane",
+            root.transform,
+            new Vector3(0f, glassCenterY, 0f),
+            new Vector3(innerWidth, glassHeight, 0.018f),
+            materials.Glass,
+            keepCollider: false);
+
+        // Vertical metallic balcony door handles (both interior +Z and exterior -Z faces)
+        float handleX = doubleLeaf ? 0.032f : (innerWidth * 0.5f - 0.055f);
+        float handleY = Mathf.Clamp(1.05f, glassBottomY + 0.15f, spec.Height - 0.35f);
+        float handleOffsetZ = sashDepth * 0.5f + 0.022f;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            string suffix = side > 0 ? "Inner" : "Outer";
+            float z = side * handleOffsetZ;
+
+            // Backplate
+            CreateBox(
+                "HandlePlate_" + suffix,
+                root.transform,
+                new Vector3(handleX, handleY, side * (sashDepth * 0.5f + 0.005f)),
+                new Vector3(0.024f, 0.15f, 0.010f),
+                materials.HardwareMetal,
+                keepCollider: false);
+
+            // Vertical grip bar
+            CreateBox(
+                "HandleBar_" + suffix,
+                root.transform,
+                new Vector3(handleX, handleY - 0.045f, z),
+                new Vector3(0.014f, 0.12f, 0.014f),
+                materials.HardwareMetal,
+                keepCollider: false);
+
+            // Top standoff
+            CreateBox(
+                "HandleStem_" + suffix,
+                root.transform,
+                new Vector3(handleX, handleY + 0.015f, side * (sashDepth * 0.5f + 0.013f)),
+                new Vector3(0.014f, 0.014f, 0.022f),
+                materials.HardwareMetal,
+                keepCollider: false);
+        }
+
+        // Single clean solid collider covering the whole closed balcony door opening (no balcony outside)
+        var blocker = new GameObject("BalconyDoorCollider");
         blocker.transform.SetParent(root.transform, false);
         blocker.transform.localPosition = new Vector3(0f, spec.Height * 0.5f, 0f);
         var col = blocker.AddComponent<BoxCollider>();
