@@ -396,6 +396,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PCObjectGrabber
   ShowTopMostFoldoutHeaderGroup: 1
   _playerCamera: {fileID: 5967489656456061762}
+  _furnitureMenu: {fileID: 0}
   _maxGrabDistance: 40
 --- !u!114 &36064603884599482
 MonoBehaviour:
@@ -436,6 +437,23 @@ MonoBehaviour:
   _degreesPerSecond: 45
   _playerCamera: {fileID: 5967489656456061762}
   _noteTool: {fileID: 36064603884599482}
+  _useSpawnAngleAsMinimum: 1
+  _minPitchDegrees: 60
+  _maxPitchDegrees: 90
+  _pitchDegreesPerSecond: 45
+  _minZoomDistance: 4
+  _maxZoomDistance: 24
+  _zoomStep: 1.5
+  _focusBoundsMin: {x: -7.5, y: -7.5}
+  _focusBoundsMax: {x: 7.5, y: 7.5}
+  _maxRaycastDistance: 200
+  _minimumFloorNormal: 0.9
+  _floorHeightTolerance: 0.15
+  _allowClickThroughWalls: 1
+  _focusSmoothTime: 0.14
+  _zoomSmoothTime: 0.12
+  _yawSmoothTime: 0.08
+  _pitchSmoothTime: 0.08
 --- !u!114 &8189499594251139687
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -450,9 +468,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SharedScenePins
   ShowTopMostFoldoutHeaderGroup: 1
   _pinPrefab: {fileID: 8330746581462076170, guid: 81db502f86a20494da3da3ebac35427c, type: 3}
+  _badgeFont: {fileID: 0}
   _surfaceOffset: 0.03
   _pcReach: 40
   _vrReach: 8
+  _vrCommitReach: 18
   _trackingTolerance: 12
   _minimumInterval: 0.25
   _maximumPins: 128
@@ -476,7 +496,6 @@ MonoBehaviour:
   _rightInteractor: {fileID: 0}
   _teleportInteractor: {fileID: 0}
   _pinPrefab: {fileID: 8330746581462076170, guid: 81db502f86a20494da3da3ebac35427c, type: 3}
-  _hintFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
 --- !u!114 &3387622035870553308
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -493,9 +512,16 @@ MonoBehaviour:
   _playerCamera: {fileID: 5967489656456061762}
   _grabber: {fileID: 6089072602970053274}
   _noteTool: {fileID: 36064603884599482}
-  _hintFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   _maxReach: 40
   _minimumFloorNormal: 0.75
+  _floorHeightTolerance: 0.15
+  _focusBoundsMin: {x: -7.5, y: -7.5}
+  _focusBoundsMax: {x: 7.5, y: 7.5}
+  _directGrabRadius: 0.65
+  _ghostHoverHeight: 1.35
+  _ghostFollowSpeed: 18
+  _previewSyncInterval: 0.066
+  _errorHintDuration: 3.5
 --- !u!114 &1042842515225212209
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -530,6 +556,13 @@ MonoBehaviour:
   _grabber: {fileID: 6089072602970053274}
   _orbit: {fileID: 4710523505303334748}
   _notes: {fileID: 36064603884599482}
+  _titleFont: {fileID: 0}
+  _uiFont: {fileID: 0}
+  _catalogueTitle: CATALOGUE
+  _columns: 4
+  _cardHeight: 205
+  _showCategoryTabs: 1
+  _formatDisplayNames: 1
 --- !u!114 &3027341550928869548
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -557,11 +590,37 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FurnitureHandleInteractor
   ShowTopMostFoldoutHeaderGroup: 1
   _camera: {fileID: 5967489656456061762}
-  _pcGrabber: {fileID: 6089072602970053274}
-  _notes: {fileID: 36064603884599482}
   _rightHand: {fileID: 0}
   _rightInteractor: {fileID: 0}
   _font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  _handleMaterial: {fileID: 0}
+  _ropeMaterial: {fileID: 0}
+  _iteration: 0
+  _selectRange: 5
+  _spawnForwardDistance: 0.4
+  _spawnHeightBelowHead: 0.35
+  _autoCloseCardDistance: 1.6
+  _autoCloseTargetDistance: 6
+  _directGrabRadius: 0.14
+  _rayGrabDistance: 1.5
+  _deadzone: 0.08
+  _regionStep: 0.085
+  _maxDiscretePullSpan: 0.6
+  _invalidPushThreshold: 0.025
+  _cancelSupinationAngle: 105
+  _cancelExitSupinationAngle: 82
+  _angleCenterHalfBand: 24
+  _coneCenterDeadzone: 20
+  _continuousAngleCenterHalfBand: 14
+  _maxModelsPerSide: 4
+  _minArcRadius: 0.22
+  _maxArcRadius: 0.4
+  _fixedArcRadius: 0.3
+  _protractorTickHalfLength: 0.014
+  _protractorMajorTickHalfLength: 0.022
+  _minSizeDistance: 0.1
+  _maxSizeDistance: 1.05
+  _cardGlideDuration: 0.15
 --- !u!114 &7769616032117165424
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -579,7 +638,7 @@ MonoBehaviour:
   _grabber: {fileID: 6089072602970053274}
   _generatedObjectPrefab: {fileID: 1106247323026571291, guid: 0bcb0830ca040ab419818306e6bc2e01, type: 3}
   _hfSpaceBaseUrl: https://trellis-community-trellis.hf.space
-  _hfToken: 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
+  _hfToken: 
   _runPreprocessIfAvailable: 1
   _seed: 0
   _resolution: 1024
