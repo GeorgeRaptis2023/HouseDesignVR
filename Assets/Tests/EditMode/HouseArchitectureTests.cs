@@ -264,6 +264,57 @@ public class HouseArchitectureTests
         }
     }
 
+    [Test]
+    public void ProceduralBalconyDoorAndSmallBathroomWindowAreNonModifiableAndSolid()
+    {
+        var builderType = FindType("HouseArchitectureBuilder");
+        var materialsType = FindType("HouseArchitectureMaterials");
+        var buildBalconyDoor = builderType.GetMethod("BuildBalconyDoor", BindingFlags.Public | BindingFlags.Static);
+        var buildWindow = builderType.GetMethod("BuildWindow", BindingFlags.Public | BindingFlags.Static);
+
+        Assert.IsNotNull(buildBalconyDoor, "HouseArchitectureBuilder.BuildBalconyDoor should exist.");
+
+        var parent = new GameObject("TestBalconyAndBathParent");
+        var materials = (IDisposable)Activator.CreateInstance(materialsType);
+        try
+        {
+            var balconyDoor = (GameObject)buildBalconyDoor.Invoke(null, new[]
+            {
+                CreateSpec("BalconyDoor_LivingNorth", new Vector3(0f, 0f, 0f), Quaternion.identity, 2.20f, 2.40f, 0.20f),
+                parent.transform,
+                materials,
+                null
+            });
+
+            var bathWindow = (GameObject)buildWindow.Invoke(null, new[]
+            {
+                CreateSpec("Window_BathroomWest", new Vector3(10f, 1.65f, 0f), Quaternion.identity, 1.20f, 0.75f, 0.20f),
+                parent.transform,
+                materials,
+                null
+            });
+
+            AssertNonModifiable(balconyDoor);
+            AssertNonModifiable(bathWindow);
+
+            Assert.Greater(balconyDoor.GetComponentsInChildren<Renderer>().Length, 8);
+            Assert.IsNull(bathWindow.transform.Find("Mullion_1"), "Small 1.20m bathroom window should be a clean single pane.");
+
+            Physics.SyncTransforms();
+
+            bool hitBalcony = RayHitsHierarchy(new Ray(new Vector3(0f, 1.2f, -1f), Vector3.forward), 2f, balconyDoor.transform);
+            Assert.IsTrue(hitBalcony, "Closed balcony door should block the opening cleanly.");
+
+            bool hitBathWindow = RayHitsHierarchy(new Ray(new Vector3(10f, 2.0f, -1f), Vector3.forward), 2f, bathWindow.transform);
+            Assert.IsTrue(hitBathWindow, "Small bathroom window should block the opening cleanly.");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(parent);
+            materials.Dispose();
+        }
+    }
+
     private static bool RayHitsHierarchy(Ray ray, float distance, Transform hierarchyRoot)
     {
         var hits = Physics.RaycastAll(ray, distance, ~0, QueryTriggerInteraction.Ignore);

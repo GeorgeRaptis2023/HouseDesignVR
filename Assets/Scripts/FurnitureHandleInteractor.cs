@@ -130,6 +130,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     private bool _spawnPending;
     private int _cycleDeltaPending;
+    private ScenePinTool _scenePinTool;
     private bool _gripHeld;
     private int _gripPressFrame = -1;
     private bool _rightWasEnabled;
@@ -317,6 +318,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private void Awake()
     {
         _propBlock = new MaterialPropertyBlock();
+        _scenePinTool = GetComponent<ScenePinTool>();
         _spawnButton = new UnityEngine.InputSystem.InputAction("Spawn Furniture Card",
             UnityEngine.InputSystem.InputActionType.Button, "<XRController>{RightHand}/secondaryButton");
         _gripButton = new UnityEngine.InputSystem.InputAction("Pull Furniture Teardrop",
@@ -511,10 +513,26 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         return closest > _autoCloseCardDistance;
     }
 
+    public void DismissCardForExternalTool()
+    {
+        _spawnPending = false;
+        _cycleDeltaPending = 0;
+        if (IsCardOpen || VRCardActive || _pulling)
+        {
+            CloseCard();
+        }
+    }
+
     private void HandleSpawnOrToggle()
     {
         if (_pulling) EndPull(commit: false);
         if (IsInteractorBusy()) return;
+
+        if (_scenePinTool == null) _scenePinTool = GetComponent<ScenePinTool>();
+        if (_scenePinTool != null && _scenePinTool.IsPlacing)
+        {
+            _scenePinTool.CancelPlacementFromExternalTool();
+        }
 
         Ray ray = CurrentControllerRay();
         if (Physics.Raycast(ray, out var hit, _selectRange, ~0, QueryTriggerInteraction.Ignore))

@@ -12,6 +12,8 @@ public class SpawnWalls : MonoBehaviour
     private GameObject _interiorDoorPrefab;
     [SerializeField, Tooltip("Optional custom prefab for the 3.0m x 1.5m windows. Leave empty to use the built-in procedural windows.")]
     private GameObject _windowPrefab;
+    [SerializeField, Tooltip("Optional custom prefab for the closed Living Room balcony door. Leave empty to use the built-in procedural balcony door.")]
+    private GameObject _balconyDoorPrefab;
     [SerializeField, Range(60f, 120f), Tooltip("Opening angle for static interior doors (bathroom & bedroom).")]
     private float _interiorDoorOpenAngle = 95f;
 
@@ -57,14 +59,21 @@ public class SpawnWalls : MonoBehaviour
         //    Inner faces at X = ±7.40 rest 10cm inside the ±7.50 floor plane (zero skybox gap).
         // =========================================================================
 
-        // Right outer wall (X = +7.50, Z: -7.62 to +7.67 -> span 15.29)
-        RegisterWall(SpawnCuboid(new Vector3(7.50f, 1.5f, 0.025f), new Vector3(0.2f, 3f, 15.29f), Quaternion.identity), nextWallId++);
+        // Right (East) outer wall (X = +7.50, Z: -7.62 to +7.67 -> span 15.29, South-East window Z = -5.50 to -2.50)
+        const int eastWindowGroup = 8;
+        RegisterWall(SpawnCuboid(new Vector3(7.50f, 0.45f, 0.025f), new Vector3(0.2f, 0.9f, 15.29f), Quaternion.identity), nextWallId++, eastWindowGroup);    // Sill
+        RegisterWall(SpawnCuboid(new Vector3(7.50f, 2.70f, 0.025f), new Vector3(0.2f, 0.6f, 15.29f), Quaternion.identity), nextWallId++, eastWindowGroup);    // Header
+        RegisterWall(SpawnCuboid(new Vector3(7.50f, 1.65f, -6.560f), new Vector3(0.2f, 1.5f, 2.12f), Quaternion.identity), nextWallId++, eastWindowGroup);    // South jamb (-7.62 to -5.50)
+        RegisterWall(SpawnCuboid(new Vector3(7.50f, 1.65f, 2.585f), new Vector3(0.2f, 1.5f, 10.17f), Quaternion.identity), nextWallId++, eastWindowGroup);    // North jamb (-2.50 to +7.67)
 
-        // Back outer wall (Z = +7.57) — split at X = -1.54 so Upper-Left room & Main room paint separately
-        // Left section: X = -7.40 to -1.54 (span 5.86, center -4.47)
+        // Back (North) outer wall (Z = +7.57) — split at X = -1.54 so Kitchen & Living Room paint separately
+        // Left section (Kitchen): X = -7.40 to -1.54 (span 5.86, center -4.47)
         RegisterWall(SpawnCuboid(new Vector3(-4.47f, 1.5f, 7.57f), new Vector3(5.86f, 3f, 0.2f), Quaternion.identity), nextWallId++);
-        // Right section: X = -1.54 to +7.40 (span 8.94, center +2.93)
-        RegisterWall(SpawnCuboid(new Vector3(2.93f, 1.5f, 7.57f), new Vector3(8.94f, 3f, 0.2f), Quaternion.identity), nextWallId++);
+        // Right section (Living Room) with closed Balcony Door cutout (X = -1.54 to +7.40, door X = +1.83 to +4.03, Y = 0..2.40)
+        const int northBalconyDoorGroup = 6;
+        RegisterWall(SpawnCuboid(new Vector3(2.930f, 2.70f, 7.57f), new Vector3(8.94f, 0.60f, 0.2f), Quaternion.identity), nextWallId++, northBalconyDoorGroup); // Header
+        RegisterWall(SpawnCuboid(new Vector3(0.145f, 1.20f, 7.57f), new Vector3(3.37f, 2.40f, 0.2f), Quaternion.identity), nextWallId++, northBalconyDoorGroup); // West jamb (-1.54 to +1.83)
+        RegisterWall(SpawnCuboid(new Vector3(5.715f, 1.20f, 7.57f), new Vector3(3.37f, 2.40f, 0.2f), Quaternion.identity), nextWallId++, northBalconyDoorGroup); // East jamb (+4.03 to +7.40)
 
         // Left outer wall (X = -7.50) — continuous Z seams at -4.43 and 0.00 (zero gaps)
         // Bottom-Left hallway end wall with closed entrance doorway (Z = -7.62 to -4.43, door Z = -6.58 to -5.35, Y = 0..2.20)
@@ -72,8 +81,12 @@ public class SpawnWalls : MonoBehaviour
         RegisterWall(SpawnCuboid(new Vector3(-7.50f, 2.60f, -6.025f), new Vector3(0.2f, 0.80f, 3.19f), Quaternion.identity), nextWallId++, entranceDoorGroup); // Header
         RegisterWall(SpawnCuboid(new Vector3(-7.50f, 1.10f, -7.100f), new Vector3(0.2f, 2.20f, 1.04f), Quaternion.identity), nextWallId++, entranceDoorGroup); // South jamb (-7.62 to -6.58)
         RegisterWall(SpawnCuboid(new Vector3(-7.50f, 1.10f, -4.890f), new Vector3(0.2f, 2.20f, 0.92f), Quaternion.identity), nextWallId++, entranceDoorGroup); // North jamb (-5.35 to -4.43)
-        // Mid-Left (Bathroom) solid wall (Z = -4.43 to 0.00 -> span 4.43, center -2.215)
-        RegisterWall(SpawnCuboid(new Vector3(-7.50f, 1.5f, -2.215f), new Vector3(0.2f, 3f, 4.43f), Quaternion.identity), nextWallId++);
+        // Mid-Left (Bathroom) wall with small high window (Z = -4.43 to 0.00 -> span 4.43, window Z = -3.75 to -2.55, Y = 1.65..2.40)
+        const int bathroomWindowGroup = 7;
+        RegisterWall(SpawnCuboid(new Vector3(-7.50f, 0.825f, -2.215f), new Vector3(0.2f, 1.65f, 4.43f), Quaternion.identity), nextWallId++, bathroomWindowGroup); // Sill
+        RegisterWall(SpawnCuboid(new Vector3(-7.50f, 2.700f, -2.215f), new Vector3(0.2f, 0.60f, 4.43f), Quaternion.identity), nextWallId++, bathroomWindowGroup); // Header
+        RegisterWall(SpawnCuboid(new Vector3(-7.50f, 2.025f, -4.090f), new Vector3(0.2f, 0.75f, 0.68f), Quaternion.identity), nextWallId++, bathroomWindowGroup); // South jamb (-4.43 to -3.75)
+        RegisterWall(SpawnCuboid(new Vector3(-7.50f, 2.025f, -1.275f), new Vector3(0.2f, 0.75f, 2.55f), Quaternion.identity), nextWallId++, bathroomWindowGroup); // North jamb (-2.55 to 0.00)
 
         // Upper-Left room window wall (Z = 0.00 to +7.67 -> span 7.67, center +3.835, window Z = 2.00 to 5.00)
         const int leftWindowGroup = 1;
@@ -222,6 +235,51 @@ public class SpawnWalls : MonoBehaviour
                 Name = "Window_LivingFront",
                 BottomCenter = new Vector3(0f, 0.90f, -7.52f),
                 Rotation = Quaternion.identity,
+                Width = 3.00f,
+                Height = 1.50f,
+                WallThickness = 0.20f
+            },
+            architectureRoot.transform,
+            _architectureMaterials,
+            _windowPrefab);
+
+        // Living Room Balcony Door (North outer wall cutout: Z = +7.57, X = +1.83..+4.03, Y = 0.00..2.40, closed)
+        HouseArchitectureBuilder.BuildBalconyDoor(
+            new ArchitectureOpeningSpec
+            {
+                Name = "BalconyDoor_LivingNorth",
+                BottomCenter = new Vector3(2.93f, 0f, 7.57f),
+                Rotation = Quaternion.Euler(0f, 180f, 0f),
+                Width = 2.20f,
+                Height = 2.40f,
+                WallThickness = 0.20f
+            },
+            architectureRoot.transform,
+            _architectureMaterials,
+            _balconyDoorPrefab);
+
+        // Bathroom Small Window (West outer wall cutout: X = -7.50, Z = -3.75..-2.55, Y = 1.65..2.40)
+        HouseArchitectureBuilder.BuildWindow(
+            new ArchitectureOpeningSpec
+            {
+                Name = "Window_BathroomWest",
+                BottomCenter = new Vector3(-7.50f, 1.65f, -3.15f),
+                Rotation = Quaternion.Euler(0f, 90f, 0f),
+                Width = 1.20f,
+                Height = 0.75f,
+                WallThickness = 0.20f
+            },
+            architectureRoot.transform,
+            _architectureMaterials,
+            _windowPrefab);
+
+        // East-South Window (East outer wall cutout: X = +7.50, Z = -5.50..-2.50, Y = 0.90..2.40)
+        HouseArchitectureBuilder.BuildWindow(
+            new ArchitectureOpeningSpec
+            {
+                Name = "Window_EastSouth",
+                BottomCenter = new Vector3(7.50f, 0.90f, -4.00f),
+                Rotation = Quaternion.Euler(0f, -90f, 0f),
                 Width = 3.00f,
                 Height = 1.50f,
                 WallThickness = 0.20f
