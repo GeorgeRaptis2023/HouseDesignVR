@@ -81,27 +81,46 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     [Header("Showcase Selection")]
     [SerializeField] private ShowcaseIteration _iteration = ShowcaseIteration.D;
 
-    [Header("Spawn & Range Settings")]
+    [Header("Card Spawn Pose & Range")]
     [SerializeField] private float _selectRange = 5f;
-    [SerializeField] private float _spawnForwardDistance = 0.40f;
-    [SerializeField] private float _spawnHeightBelowHead = 0.35f;
+    [SerializeField, Range(0.20f, 0.90f), Tooltip("Horizontal distance (m) in front of the head where the card spawns.")]
+    private float _spawnForwardDistance = 0.40f;
+    [SerializeField, Range(-0.30f, 0.80f), Tooltip("Vertical distance (m) below the head where the card spawns (negative = above eye level).")]
+    private float _spawnHeightBelowHead = 0.35f;
+    [SerializeField, Range(-60f, 60f), Tooltip("Pitch angle offset (degrees) added to the card's default eye-facing tilt. Positive tilts face upward; negative makes it more vertical.")]
+    private float _spawnPitchAngleOffset = 0f;
+    [SerializeField, Tooltip("When enabled, ignores automatic eye-facing pitch and uses Fixed Spawn Pitch Angle instead.")]
+    private bool _useFixedSpawnPitch = false;
+    [SerializeField, Range(-45f, 75f), Tooltip("Fixed starting pitch angle (degrees) when Use Fixed Spawn Pitch is enabled (0 = vertical wall, 35 = tilted up like a lectern).")]
+    private float _fixedSpawnPitchAngle = 35f;
     [SerializeField] private float _autoCloseCardDistance = 1.6f;
     [SerializeField] private float _autoCloseTargetDistance = 6.0f;
 
-    [Header("Pull & Gesture Settings")]
+    [Header("Discrete Pull Settings")]
     [SerializeField] private float _directGrabRadius = 0.14f;
     [SerializeField] private float _rayGrabDistance = 1.5f;
-    [SerializeField] private float _deadzone = 0.08f;
-    [SerializeField] private float _regionStep = 0.085f;
-    [SerializeField] private float _maxDiscretePullSpan = PullStringEvaluator.DefaultMaxDiscretePullSpan;
-    [SerializeField] private float _invalidPushThreshold = 0.025f;
+    [SerializeField, Range(0.01f, 0.30f), Tooltip("Pull starting deadzone (m) from the card anchor before discrete options activate.")]
+    private float _deadzone = 0.08f;
+    [SerializeField, Range(0.02f, 0.25f), Tooltip("Preferred step distance (m) per discrete option before Max Discrete Pull Distance compresses it.")]
+    private float _regionStep = 0.085f;
+    [SerializeField, Range(0.15f, 1.20f), Tooltip("Maximum total pull distance (m) from starting anchor position to reach the last discrete option.")]
+    private float _maxDiscretePullDistance = 0.68f;
+    [SerializeField, Range(0.005f, 0.10f), Tooltip("Distance (m) pushed behind the card plane before input is flagged Invalid.")]
+    private float _invalidPushThreshold = 0.025f;
     [SerializeField] private float _cancelSupinationAngle = 105f;
     [SerializeField] private float _cancelExitSupinationAngle = 82f;
 
-    [Header("Protractor & Angular Settings")]
-    [SerializeField] private float _angleCenterHalfBand = 24f;
-    [SerializeField] private float _coneCenterDeadzone = 20f;
-    [SerializeField] private float _continuousAngleCenterHalfBand = 14f;
+    [Header("Protractor & Angular Limits")]
+    [SerializeField, Range(20f, 90f), Tooltip("Maximum horizontal half-angle (degrees left/right from straight out). E.g. 60 = 120° total arc.")]
+    private float _horizontalMaxAngle = 90f;
+    [SerializeField, Range(20f, 90f), Tooltip("Maximum vertical half-angle (degrees down/up from straight out). E.g. 55 = 110° total arc.")]
+    private float _verticalMaxAngle = 90f;
+    [SerializeField, Range(5f, 60f), Tooltip("Center keep-current deadzone half-angle (degrees) for discrete angular axes.")]
+    private float _angleCenterHalfBand = 24f;
+    [SerializeField, Range(5f, 60f), Tooltip("Center keep-current deadzone angle (degrees) for 3D cone axes.")]
+    private float _coneCenterDeadzone = 20f;
+    [SerializeField, Range(2f, 45f), Tooltip("Center keep-current deadzone half-angle (degrees) for continuous rotation.")]
+    private float _continuousAngleCenterHalfBand = 14f;
     [SerializeField] private int _maxModelsPerSide = 4;
     [SerializeField] private float _minArcRadius = 0.22f;
     [SerializeField] private float _maxArcRadius = 0.40f;
@@ -109,10 +128,17 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     [SerializeField] private float _protractorTickHalfLength = 0.014f;
     [SerializeField] private float _protractorMajorTickHalfLength = 0.022f;
 
-    [Header("Continuous Size Settings")]
-    [SerializeField] private float _minSizeDistance = 0.10f;
-    [SerializeField] private float _maxSizeDistance = 1.05f;
-    [SerializeField] private float _cardGlideDuration = 0.15f;
+    [Header("Continuous Pull & Card Recede")]
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("_minSizeDistance"), Range(0.02f, 0.50f), Tooltip("Minimum pull distance (m) from starting anchor mapped to the minimum continuous value.")]
+    private float _minContinuousPullDistance = 0.10f;
+    [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("_maxSizeDistance"), Range(0.20f, 1.50f), Tooltip("Maximum pull distance (m) from starting anchor mapped to the maximum continuous value.")]
+    private float _maxContinuousPullDistance = 1.05f;
+    [SerializeField, Range(0f, 1.5f), Tooltip("Multiplier on how far back the card glides when grabbing a continuous string (0 = stays still, 1 = full distance of current value).")]
+    private float _continuousCardRecedeMultiplier = 1.0f;
+    [SerializeField, Range(0f, 1.5f), Tooltip("Maximum distance (m) the card is allowed to glide back when handling a continuous string.")]
+    private float _continuousCardMaxRecedeDistance = 1.05f;
+    [SerializeField, Range(0f, 0.50f), Tooltip("Duration (seconds) of the card recede/return glide animation.")]
+    private float _cardGlideDuration = 0.15f;
 
     public static bool PCEditingActive => false;
     public static bool VRCardActive { get; private set; }
@@ -189,6 +215,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private bool _cancelArmed;
 
     // Card smooth glide (receding for continuous push-and-pull, returning forward for discrete tears)
+    private Vector3 _cardSpawnHeadPos;
+    private Vector3 _cardSpawnFlatForward = Vector3.forward;
     private Vector3 _cardSpawnPos;
     private bool _cardReceded;
     private bool _cardGliding;
@@ -198,6 +226,11 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private Vector3 _activeAnchorTargetWorld;
     private float _preGrabSize = 1f;
     private Vector3 _preGrabDir = Vector3.back;
+    private float _appliedSpawnForward;
+    private float _appliedSpawnHeight;
+    private float _appliedSpawnPitchOffset;
+    private bool _appliedUseFixedPitch;
+    private float _appliedFixedPitch;
 
     // Live per-pull evaluation snapshot
     private PullEvaluation _lastDiscreteLenEval;
@@ -516,6 +549,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
         // 4. Smoothly glide card back/forward when transitioning between continuous & discrete tears
         UpdateCardGlide();
+        RefreshLiveSpawnPoseIfTweaked();
         if (!_cccColorMode && !_pinMode) RefreshOptimisticCommits();
 
         // 5. Active pull loop
@@ -787,19 +821,78 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         if (flatForward.sqrMagnitude < 0.001f) flatForward = Vector3.forward;
         flatForward.Normalize();
 
-        Vector3 cardPos = headPos + flatForward * _spawnForwardDistance + Vector3.down * _spawnHeightBelowHead;
-        Vector3 headToCard = cardPos - headPos;
-        Quaternion cardRot = headToCard.sqrMagnitude > 0.0001f
-            ? Quaternion.LookRotation(headToCard.normalized, Vector3.up)
-            : Quaternion.LookRotation(flatForward, Vector3.up);
+        _cardSpawnHeadPos = headPos;
+        _cardSpawnFlatForward = flatForward;
+        ApplyCardSpawnPose();
 
-        _cardSpawnPos = cardPos;
-        _cardGlideTargetPos = cardPos;
-        _cardRoot.transform.SetPositionAndRotation(cardPos, cardRot);
         _widgetRoot.SetActive(true);
         _cardRoot.SetActive(true);
         VRCardActive = true;
     }
+
+    private void ApplyCardSpawnPose()
+    {
+        Vector3 cardPos = _cardSpawnHeadPos + _cardSpawnFlatForward * _spawnForwardDistance + Vector3.down * _spawnHeightBelowHead;
+        Quaternion cardRot = ComputeCardSpawnRotation(_cardSpawnHeadPos, _cardSpawnFlatForward, cardPos);
+
+        _cardSpawnPos = cardPos;
+        _cardGlideTargetPos = cardPos;
+        _cardRoot.transform.SetPositionAndRotation(cardPos, cardRot);
+
+        _appliedSpawnForward = _spawnForwardDistance;
+        _appliedSpawnHeight = _spawnHeightBelowHead;
+        _appliedSpawnPitchOffset = _spawnPitchAngleOffset;
+        _appliedUseFixedPitch = _useFixedSpawnPitch;
+        _appliedFixedPitch = _fixedSpawnPitchAngle;
+    }
+
+    private Quaternion ComputeCardSpawnRotation(Vector3 headPos, Vector3 flatForward, Vector3 cardPos)
+    {
+        Quaternion flatYaw = Quaternion.LookRotation(flatForward, Vector3.up);
+        if (_useFixedSpawnPitch)
+        {
+            return flatYaw * Quaternion.Euler(_fixedSpawnPitchAngle, 0f, 0f);
+        }
+
+        Vector3 headToCard = cardPos - headPos;
+        Quaternion baseRot = headToCard.sqrMagnitude > 0.0001f
+            ? Quaternion.LookRotation(headToCard.normalized, Vector3.up)
+            : flatYaw;
+        return Mathf.Abs(_spawnPitchAngleOffset) > 0.001f
+            ? baseRot * Quaternion.Euler(_spawnPitchAngleOffset, 0f, 0f)
+            : baseRot;
+    }
+
+    private void RefreshLiveSpawnPoseIfTweaked()
+    {
+        if (_pulling || _cardGliding || _cardReceded || _cardRoot == null) return;
+        bool changed = !Mathf.Approximately(_appliedSpawnForward, _spawnForwardDistance)
+            || !Mathf.Approximately(_appliedSpawnHeight, _spawnHeightBelowHead)
+            || !Mathf.Approximately(_appliedSpawnPitchOffset, _spawnPitchAngleOffset)
+            || _appliedUseFixedPitch != _useFixedSpawnPitch
+            || !Mathf.Approximately(_appliedFixedPitch, _fixedSpawnPitchAngle);
+        if (!changed) return;
+
+        ApplyCardSpawnPose();
+        for (int i = 0; i < _activeSlotCount; i++)
+        {
+            if (!_slots[i].IsSuspended) ResetSlotTeardropToPad(_slots[i]);
+        }
+    }
+
+    private float ComputeContinuousCardRecede(float initDist)
+    {
+        float scaled = initDist * Mathf.Max(0f, _continuousCardRecedeMultiplier);
+        return Mathf.Clamp(scaled, 0f, Mathf.Max(0f, _continuousCardMaxRecedeDistance));
+    }
+
+    private float ComputeDiscreteRegionStep(int optionCount)
+    {
+        float maxSpanPastDeadzone = Mathf.Max(0.05f, _maxDiscretePullDistance - _deadzone);
+        return PullStringEvaluator.ComputeDiscreteStepSize(optionCount, _regionStep, maxSpanPastDeadzone);
+    }
+
+    private float ConeMaxTiltAngle => Mathf.Min(_horizontalMaxAngle, _verticalMaxAngle);
 
     private void OpenCard(NetworkFurnitureCustomizer target, Ray aimRay)
     {
@@ -1098,15 +1191,20 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             _liveLum = _savedLum;
             if (!_cardReceded)
             {
-                float initDist = PullStringEvaluator.ValueToDistance(_preGrabSat, _minSizeDistance, _maxSizeDistance, 0f, 1f);
-                Vector3 recedeOffset = _cardRoot.transform.forward * initDist;
-                StartCardGlide(_cardSpawnPos + recedeOffset, recededAfter: true);
-                _activeAnchorTargetWorld = _cardRoot.transform.TransformPoint(activeSlot.AnchorTransform.localPosition) + recedeOffset;
+                float initDist = PullStringEvaluator.ValueToDistance(_preGrabSat, _minContinuousPullDistance, _maxContinuousPullDistance, 0f, 1f);
+                float recedeDist = ComputeContinuousCardRecede(initDist);
+                Vector3 recedeOffset = _cardRoot.transform.forward * recedeDist;
+                StartCardGlide(_cardSpawnPos + recedeOffset, recededAfter: recedeDist > 0.002f);
+                Vector3 spawnAnchorWorld = _cardRoot.transform.TransformPoint(activeSlot.AnchorTransform.localPosition);
+                _activeAnchorTargetWorld = spawnAnchorWorld + _cardRoot.transform.forward * initDist;
                 _preGrabDir = cardOutward;
             }
             else
             {
-                _activeAnchorTargetWorld = _cardGlideTargetPos + (_cardRoot.transform.rotation * activeSlot.AnchorTransform.localPosition);
+                float initDist = PullStringEvaluator.ValueToDistance(_preGrabSat, _minContinuousPullDistance, _maxContinuousPullDistance, 0f, 1f);
+                float recedeDist = Vector3.Distance(_cardGlideTargetPos, _cardSpawnPos);
+                Vector3 visualAnchorTarget = _cardGlideTargetPos + (_cardRoot.transform.rotation * activeSlot.AnchorTransform.localPosition);
+                _activeAnchorTargetWorld = visualAnchorTarget + _cardRoot.transform.forward * Mathf.Max(0f, initDist - recedeDist);
                 Vector3 toTear = activeSlot.TeardropTransform.position - _activeAnchorTargetWorld;
                 _preGrabDir = toTear.sqrMagnitude > 0.0004f ? toTear.normalized : cardOutward;
             }
@@ -1139,16 +1237,23 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             if (!_cardReceded)
             {
                 float initDist = PullStringEvaluator.ValueToDistance(
-                    _preGrabSize, _minSizeDistance, _maxSizeDistance,
+                    _preGrabSize, _minContinuousPullDistance, _maxContinuousPullDistance,
                     NetworkFurnitureCustomizer.MinSize, NetworkFurnitureCustomizer.MaxSize);
-                Vector3 recedeOffset = _cardRoot.transform.forward * initDist;
-                StartCardGlide(_cardSpawnPos + recedeOffset, recededAfter: true);
-                _activeAnchorTargetWorld = _cardRoot.transform.TransformPoint(activeSlot.AnchorTransform.localPosition) + recedeOffset;
+                float recedeDist = ComputeContinuousCardRecede(initDist);
+                Vector3 recedeOffset = _cardRoot.transform.forward * recedeDist;
+                StartCardGlide(_cardSpawnPos + recedeOffset, recededAfter: recedeDist > 0.002f);
+                Vector3 spawnAnchorWorld = _cardRoot.transform.TransformPoint(activeSlot.AnchorTransform.localPosition);
+                _activeAnchorTargetWorld = spawnAnchorWorld + _cardRoot.transform.forward * initDist;
                 _preGrabDir = cardOutward;
             }
             else
             {
-                _activeAnchorTargetWorld = _cardGlideTargetPos + (_cardRoot.transform.rotation * activeSlot.AnchorTransform.localPosition);
+                float initDist = PullStringEvaluator.ValueToDistance(
+                    _preGrabSize, _minContinuousPullDistance, _maxContinuousPullDistance,
+                    NetworkFurnitureCustomizer.MinSize, NetworkFurnitureCustomizer.MaxSize);
+                float recedeDist = Vector3.Distance(_cardGlideTargetPos, _cardSpawnPos);
+                Vector3 visualAnchorTarget = _cardGlideTargetPos + (_cardRoot.transform.rotation * activeSlot.AnchorTransform.localPosition);
+                _activeAnchorTargetWorld = visualAnchorTarget + _cardRoot.transform.forward * Mathf.Max(0f, initDist - recedeDist);
                 Vector3 toTear = activeSlot.TeardropTransform.position - _activeAnchorTargetWorld;
                 _preGrabDir = toTear.sqrMagnitude > 0.0004f ? toTear.normalized : cardOutward;
             }
@@ -1223,11 +1328,12 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         bool isInvalid = false;
 
         // --- A. Evaluate Length Axis ---
+        float activeDiscreteStep = _regionStep;
         if (spec.IsContinuousLength)
         {
             _lastContinuousLenEval = PullStringEvaluator.EvaluateContinuousPull(
                 evalAnchor, cardOutward, handTargetPos,
-                _minSizeDistance, _maxSizeDistance,
+                _minContinuousPullDistance, _maxContinuousPullDistance,
                 NetworkFurnitureCustomizer.MinSize, NetworkFurnitureCustomizer.MaxSize);
             requestedSize = _lastContinuousLenEval.Value;
             lengthSelecting = true;
@@ -1235,9 +1341,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         else
         {
             int lenOptions = LengthOptionCount(spec.LengthAxis);
+            activeDiscreteStep = ComputeDiscreteRegionStep(lenOptions);
             _lastDiscreteLenEval = PullStringEvaluator.EvaluateDiscretePull(
                 evalAnchor, cardOutward, handTargetPos,
-                _deadzone, _regionStep, lenOptions, _invalidPushThreshold);
+                _deadzone, activeDiscreteStep, lenOptions, _invalidPushThreshold);
             isInvalid = _lastDiscreteLenEval.State == PullStringState.Invalid;
             lengthSelecting = _lastDiscreteLenEval.State == PullStringState.Selecting;
 
@@ -1334,7 +1441,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             if (_continuousLabel != null) _continuousLabel.gameObject.SetActive(false);
             bool showLenMarkers = showString && _lastDiscreteLenEval.ReachedRegionCount > 0;
             UpdateLengthDiscreteMarkers(spec.LengthAxis, visualAnchor, pullDir, stringLen, showLenMarkers,
-                _lastDiscreteLenEval.ReachedRegionCount, _lastDiscreteLenEval.ActiveRegion, lengthRed, UseProtractorDisplay);
+                _lastDiscreteLenEval.ReachedRegionCount, _lastDiscreteLenEval.ActiveRegion, lengthRed, UseProtractorDisplay,
+                stepSizeOverride: activeDiscreteStep);
         }
 
         // --- G. Radial X & Y Protractor Arcs ---
@@ -1425,25 +1533,26 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     private void EvaluateAngularBinding(AxisBinding axis, float localAxisCoord, float localOut, Vector3 pullDir3D, Vector3 cardOutward, bool isYAxis)
     {
+        float axisMaxAngle = isYAxis ? _verticalMaxAngle : _horizontalMaxAngle;
         switch (axis)
         {
             case AxisBinding.DiscreteModel:
                 {
-                    var eval = PullStringEvaluator.EvaluateAxisAngle(localAxisCoord, localOut, _leftModels.Count, _rightModels.Count, _angleCenterHalfBand);
+                    var eval = PullStringEvaluator.EvaluateAxisAngleWithLimit(localAxisCoord, localOut, _leftModels.Count, _rightModels.Count, _angleCenterHalfBand, axisMaxAngle);
                     if (isYAxis) _lastYDiscreteEval = eval; else _lastXDiscreteEval = eval;
                     _liveModelEntry = ResolveModelFromStep(eval.StepOffset);
                     break;
                 }
             case AxisBinding.DiscreteModelCone:
                 {
-                    var eval = PullStringEvaluator.EvaluateConeAngle(cardOutward, pullDir3D, _coneModels.Count, _coneCenterDeadzone);
+                    var eval = PullStringEvaluator.EvaluateConeAngleWithLimit(cardOutward, pullDir3D, _coneModels.Count, _coneCenterDeadzone, ConeMaxTiltAngle);
                     _lastXDiscreteEval = eval;
                     _liveModelEntry = eval.StepOffset > 0 && eval.StepOffset <= _coneModels.Count ? _coneModels[eval.StepOffset - 1] : null;
                     break;
                 }
             case AxisBinding.DiscreteTint:
                 {
-                    var eval = PullStringEvaluator.EvaluateAxisAngle(localAxisCoord, localOut, _leftTints.Count, _rightTints.Count, _angleCenterHalfBand);
+                    var eval = PullStringEvaluator.EvaluateAxisAngleWithLimit(localAxisCoord, localOut, _leftTints.Count, _rightTints.Count, _angleCenterHalfBand, axisMaxAngle);
                     if (isYAxis) _lastYDiscreteEval = eval; else _lastXDiscreteEval = eval;
                     int tint = ResolveTintFromStep(eval.StepOffset);
                     if (tint >= 0) _liveTint = tint;
@@ -1451,14 +1560,14 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 }
             case AxisBinding.DiscreteTintCone:
                 {
-                    var eval = PullStringEvaluator.EvaluateConeAngle(cardOutward, pullDir3D, _coneTints.Count, _coneCenterDeadzone);
+                    var eval = PullStringEvaluator.EvaluateConeAngleWithLimit(cardOutward, pullDir3D, _coneTints.Count, _coneCenterDeadzone, ConeMaxTiltAngle);
                     _lastXDiscreteEval = eval;
                     if (eval.StepOffset > 0 && eval.StepOffset <= _coneTints.Count) _liveTint = _coneTints[eval.StepOffset - 1];
                     break;
                 }
             case AxisBinding.DiscreteSnapRotation:
                 {
-                    var eval = PullStringEvaluator.EvaluateAxisAngle(localAxisCoord, localOut, 4, 4, _angleCenterHalfBand);
+                    var eval = PullStringEvaluator.EvaluateAxisAngleWithLimit(localAxisCoord, localOut, 4, 4, _angleCenterHalfBand, axisMaxAngle);
                     if (isYAxis) _lastYDiscreteEval = eval; else _lastXDiscreteEval = eval;
                     _liveYawDelta = eval.StepOffset * 45f;
                     _liveSnapYaw = true;
@@ -1466,7 +1575,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 }
             case AxisBinding.ContinuousSmoothRotation:
                 {
-                    _lastXContinuousEval = PullStringEvaluator.EvaluateContinuousAxisAngle(localAxisCoord, localOut, -180f, 180f, _continuousAngleCenterHalfBand);
+                    _lastXContinuousEval = PullStringEvaluator.EvaluateContinuousAxisAngleWithLimit(localAxisCoord, localOut, -180f, 180f, _continuousAngleCenterHalfBand, axisMaxAngle);
                     _liveYawDelta = _lastXContinuousEval.Value;
                     _liveSnapYaw = false;
                     break;
@@ -1543,7 +1652,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 if (planePerp.sqrMagnitude < 0.0004f) planePerp = cardUp;
                 planePerp.Normalize();
 
-                DrawSemicircleArc(_xArcLine, anchorPos, planeAxis, cardOutward, radius, xColor);
+                DrawSemicircleArc(_xArcLine, anchorPos, planeAxis, cardOutward, radius, xColor, ConeMaxTiltAngle);
                 UpdateConeArcMarkers(
                     anchorPos, planeAxis, cardOutward, planePerp, radius,
                     optionCount, _lastXDiscreteEval.StepOffset,
@@ -1562,8 +1671,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             bool xRed = _cancelArmed || _rotationBlocked || (_pinMode && _pinPreviewBlocked);
             Color xColor = xRed ? StringRedColor : XArcColor;
             _xArcLine.enabled = true;
-            DrawSemicircleArc(_xArcLine, anchorPos, cardRight, cardOutward, radius, xColor);
-            UpdateContinuousRotationArcMarkers(anchorPos, cardRight, cardOutward, cardUp, radius, xColor, xRed, headPos);
+            DrawSemicircleArc(_xArcLine, anchorPos, cardRight, cardOutward, radius, xColor, _horizontalMaxAngle);
+            UpdateContinuousRotationArcMarkers(anchorPos, cardRight, cardOutward, cardUp, radius, xColor, xRed, headPos, _horizontalMaxAngle);
         }
         else
         {
@@ -1575,14 +1684,15 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             _xArcLine.enabled = hasOptions;
             if (hasOptions)
             {
-                DrawSemicircleArc(_xArcLine, anchorPos, cardRight, cardOutward, radius, xColor);
+                DrawSemicircleArc(_xArcLine, anchorPos, cardRight, cardOutward, radius, xColor, _horizontalMaxAngle);
                 UpdateAxisArcMarkers(
                     anchorPos, cardRight, cardOutward, cardUp, radius,
                     leftC, rightC, _lastXDiscreteEval.StepOffset,
                     _xArcSpheres, _xArcSphereRenderers, _xArcTicks, _xArcLabels,
                     xColor, xRed, useProtractor, headPos,
                     step => AxisStepLabel(spec.XAxis, step),
-                    labelRadialExtra: 0.045f, labelPerpOffset: -0.018f);
+                    labelRadialExtra: 0.045f, labelPerpOffset: -0.018f,
+                    maxHalfAngle: _horizontalMaxAngle);
             }
             else
             {
@@ -1604,14 +1714,15 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             _yArcLine.enabled = leftC > 0 || rightC > 0;
             if (_yArcLine.enabled)
             {
-                DrawSemicircleArc(_yArcLine, anchorPos, cardUp, cardOutward, radius, yColor);
+                DrawSemicircleArc(_yArcLine, anchorPos, cardUp, cardOutward, radius, yColor, _verticalMaxAngle);
                 UpdateAxisArcMarkers(
                     anchorPos, cardUp, cardOutward, cardRight, radius,
                     leftC, rightC, _lastYDiscreteEval.StepOffset,
                     _yArcSpheres, _yArcSphereRenderers, _yArcTicks, _yArcLabels,
                     yColor, yRed, useProtractor, headPos,
                     step => AxisStepLabel(spec.YAxis, step),
-                    labelRadialExtra: 0.042f, labelPerpOffset: 0.028f);
+                    labelRadialExtra: 0.042f, labelPerpOffset: 0.028f,
+                    maxHalfAngle: _verticalMaxAngle);
             }
             else
             {
@@ -1663,13 +1774,14 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         int optionCount, int activeStep, Color baseColor, bool isRedState, Vector3 headPos,
         System.Func<int, string> labelForStep)
     {
-        float deadzone = Mathf.Clamp(_coneCenterDeadzone, 5f, 80f);
-        float sliceWidth = (90f - deadzone) / optionCount;
+        float maxTilt = Mathf.Clamp(ConeMaxTiltAngle, 15f, 90f);
+        float deadzone = Mathf.Clamp(_coneCenterDeadzone, 2f, Mathf.Max(2f, maxTilt - 2f));
+        float sliceWidth = Mathf.Max(1f, maxTilt - deadzone) / optionCount;
 
         int markerIdx = 0;
         for (int i = 0; i <= optionCount && markerIdx + 1 < _xArcSpheres.Count; i++)
         {
-            float tilt = Mathf.Min(90f, deadzone + i * sliceWidth);
+            float tilt = Mathf.Min(maxTilt, deadzone + i * sliceWidth);
             bool isMajor = i == 0 || i == optionCount;
             PlaceArcMarker(_xArcSpheres[markerIdx], _xArcSphereRenderers[markerIdx], _xArcTicks[markerIdx],
                 center, planeAxis, outwardDir, radius, 90f + tilt, baseColor, isRedState, useProtractor: true, isMajorEdge: isMajor);
@@ -1690,7 +1802,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             {
                 int step = i + 1;
                 var label = _xArcLabels[i];
-                float midTilt = PullStringEvaluator.ConeSliceCenterTilt(step, optionCount, _coneCenterDeadzone);
+                float midTilt = PullStringEvaluator.ConeSliceCenterTiltWithLimit(step, optionCount, _coneCenterDeadzone, maxTilt);
                 Vector3 dir = PullStringEvaluator.DirectionFromAxisAngle(90f + midTilt, planeAxis, outwardDir);
                 Vector3 pos = center + dir * (radius + 0.048f) + perpDir * 0.014f;
 
@@ -1715,11 +1827,15 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     private void UpdateContinuousRotationArcMarkers(
         Vector3 center, Vector3 axisDir, Vector3 outwardDir, Vector3 perpDir,
-        float radius, Color color, bool isRed, Vector3 headPos)
+        float radius, Color color, bool isRed, Vector3 headPos, float maxHalfAngle = 90f)
     {
-        float lowEdge = 90f - _continuousAngleCenterHalfBand;
-        float highEdge = 90f + _continuousAngleCenterHalfBand;
-        float[] angles = { 0f, lowEdge * 0.5f, lowEdge, highEdge, highEdge + (180f - highEdge) * 0.5f, 180f };
+        float limit = Mathf.Clamp(maxHalfAngle, 15f, 90f);
+        float minEdge = 90f - limit;
+        float maxEdge = 90f + limit;
+        float safeCenter = Mathf.Clamp(_continuousAngleCenterHalfBand, 2f, Mathf.Max(2f, limit - 2f));
+        float lowEdge = 90f - safeCenter;
+        float highEdge = 90f + safeCenter;
+        float[] angles = { minEdge, (minEdge + lowEdge) * 0.5f, lowEdge, highEdge, (highEdge + maxEdge) * 0.5f, maxEdge };
         bool[] major = { true, false, true, true, false, true };
 
         for (int i = 0; i < _xArcSpheres.Count; i++)
@@ -1737,7 +1853,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         }
 
         string[] endLabels = { "L 180°", "R 180°" };
-        float[] endAngles = { 8f, 172f };
+        float labelInset = Mathf.Min(8f, limit * 0.12f);
+        float[] endAngles = { minEdge + labelInset, maxEdge - labelInset };
         for (int i = 0; i < _xArcLabels.Count; i++)
         {
             if (i < 2)
@@ -1783,13 +1900,16 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         }
     }
 
-    private void DrawSemicircleArc(LineRenderer line, Vector3 center, Vector3 axisDir, Vector3 outwardDir, float radius, Color color)
+    private void DrawSemicircleArc(LineRenderer line, Vector3 center, Vector3 axisDir, Vector3 outwardDir, float radius, Color color, float maxHalfAngle = 90f)
     {
         if (line == null) return;
+        float limit = Mathf.Clamp(maxHalfAngle, 15f, 90f);
+        float minEdge = 90f - limit;
+        float maxEdge = 90f + limit;
         line.positionCount = ArcSegments + 1;
         for (int i = 0; i <= ArcSegments; i++)
         {
-            float angle = (float)i / ArcSegments * 180f;
+            float angle = Mathf.Lerp(minEdge, maxEdge, (float)i / ArcSegments);
             Vector3 dir = PullStringEvaluator.DirectionFromAxisAngle(angle, axisDir, outwardDir);
             line.SetPosition(i, center + dir * radius);
         }
@@ -1803,19 +1923,24 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         List<GameObject> spheres, List<MeshRenderer> sphereRenderers, List<LineRenderer> ticks, List<TMPro.TextMeshPro> labels,
         Color baseColor, bool isRedState, bool useProtractor, Vector3 headPos,
         System.Func<int, string> labelForStep,
-        float labelRadialExtra, float labelPerpOffset)
+        float labelRadialExtra, float labelPerpOffset,
+        float maxHalfAngle = 90f)
     {
-        float lowEdge = Mathf.Clamp(90f - _angleCenterHalfBand, 5f, 89f);
-        float highEdge = Mathf.Clamp(90f + _angleCenterHalfBand, 91f, 175f);
+        float limit = Mathf.Clamp(maxHalfAngle, 15f, 90f);
+        float minEdge = 90f - limit;
+        float maxEdge = 90f + limit;
+        float safeCenterHalf = Mathf.Clamp(_angleCenterHalfBand, 2f, Mathf.Max(2f, limit - 2f));
+        float lowEdge = 90f - safeCenterHalf;
+        float highEdge = 90f + safeCenterHalf;
 
         int markerIdx = 0;
         if (leftCount > 0)
         {
-            float leftStep = lowEdge / leftCount;
+            float leftStep = Mathf.Max(1f, lowEdge - minEdge) / leftCount;
             int count = useProtractor ? leftCount + 1 : leftCount;
             for (int i = 0; i < count && markerIdx < spheres.Count; i++)
             {
-                float boundaryAngle = Mathf.Max(0f, lowEdge - i * leftStep);
+                float boundaryAngle = Mathf.Max(minEdge, lowEdge - i * leftStep);
                 bool isMajor = i == 0 || i == leftCount;
                 PlaceArcMarker(spheres[markerIdx], sphereRenderers[markerIdx], ticks[markerIdx],
                     center, axisDir, outwardDir, radius, boundaryAngle, baseColor, isRedState, useProtractor, isMajor);
@@ -1824,11 +1949,11 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         }
         if (rightCount > 0)
         {
-            float rightStep = (180f - highEdge) / rightCount;
+            float rightStep = Mathf.Max(1f, maxEdge - highEdge) / rightCount;
             int count = useProtractor ? rightCount + 1 : rightCount;
             for (int i = 0; i < count && markerIdx < spheres.Count; i++)
             {
-                float boundaryAngle = Mathf.Min(180f, highEdge + i * rightStep);
+                float boundaryAngle = Mathf.Min(maxEdge, highEdge + i * rightStep);
                 bool isMajor = i == 0 || i == rightCount;
                 PlaceArcMarker(spheres[markerIdx], sphereRenderers[markerIdx], ticks[markerIdx],
                     center, axisDir, outwardDir, radius, boundaryAngle, baseColor, isRedState, useProtractor, isMajor);
@@ -1848,7 +1973,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             if (labelIdx >= labels.Count) break;
 
             var label = labels[labelIdx++];
-            float midAngle = PullStringEvaluator.SliceCenterAngle(step, leftCount, rightCount, _angleCenterHalfBand);
+            float midAngle = PullStringEvaluator.SliceCenterAngleWithLimit(step, leftCount, rightCount, _angleCenterHalfBand, limit);
             Vector3 dir = PullStringEvaluator.DirectionFromAxisAngle(midAngle, axisDir, outwardDir);
             Vector3 pos = center + dir * (radius + labelRadialExtra) + perpDir * labelPerpOffset;
 
@@ -2229,15 +2354,15 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
         _lastContinuousLenEval = PullStringEvaluator.EvaluateContinuousPull(
             evalAnchor, cardOutward, handTargetPos,
-            _minSizeDistance, _maxSizeDistance, 0f, 1f);
+            _minContinuousPullDistance, _maxContinuousPullDistance, 0f, 1f);
 
         Vector3 delta = handTargetPos - evalAnchor;
         float localX = Vector3.Dot(delta, cardRight);
         float localY = Vector3.Dot(delta, cardUp);
         float localOut = Vector3.Dot(delta, cardOutward);
 
-        _lastXContinuousEval = PullStringEvaluator.EvaluateContinuousAxisAngleDirect(localX, localOut, 0f, 360f);
-        _lastYCccEval = PullStringEvaluator.EvaluateContinuousAxisAngleDirect(localY, localOut, 0f, 1f);
+        _lastXContinuousEval = PullStringEvaluator.EvaluateContinuousAxisAngleDirectWithLimit(localX, localOut, 0f, 360f, _horizontalMaxAngle);
+        _lastYCccEval = PullStringEvaluator.EvaluateContinuousAxisAngleDirectWithLimit(localY, localOut, 0f, 1f, _verticalMaxAngle);
 
         _liveHue = _lastXContinuousEval.Value;
         _liveSat = _lastContinuousLenEval.Value;
@@ -2371,11 +2496,9 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         return true;
     }
 
-    private float CurrentPinRegionStep() =>
-        PullStringEvaluator.ComputeDiscreteStepSize(_pinPrefabs.Count, _regionStep, _maxDiscretePullSpan);
+    private float CurrentPinRegionStep() => ComputeDiscreteRegionStep(_pinPrefabs.Count);
 
-    private float CurrentCategoryRegionStep() =>
-        PullStringEvaluator.ComputeDiscreteStepSize(1 + _pinCategories.Count, _regionStep, _maxDiscretePullSpan);
+    private float CurrentCategoryRegionStep() => ComputeDiscreteRegionStep(1 + _pinCategories.Count);
 
     private static string FormatCategoryLabel(string raw)
     {
@@ -2570,15 +2693,16 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
         if (lengthSelecting && !isInvalid)
         {
-            _lastXContinuousEval = PullStringEvaluator.EvaluateContinuousAxisAngle(
-                localX, localOut, -180f, 180f, _continuousAngleCenterHalfBand);
+            _lastXContinuousEval = PullStringEvaluator.EvaluateContinuousAxisAngleWithLimit(
+                localX, localOut, -180f, 180f, _continuousAngleCenterHalfBand, _horizontalMaxAngle);
             _liveYawDelta = _lastXContinuousEval.Value;
 
-            _lastYDiscreteEval = PullStringEvaluator.EvaluateAxisAngle(
+            _lastYDiscreteEval = PullStringEvaluator.EvaluateAxisAngleWithLimit(
                 localY, localOut,
                 PullStringEvaluator.FinishArcDownCount,
                 PullStringEvaluator.FinishArcUpCount,
-                _angleCenterHalfBand);
+                _angleCenterHalfBand,
+                _verticalMaxAngle);
             _liveFinish = PullStringEvaluator.ResolveFinishFromYStep(_lastYDiscreteEval.StepOffset);
         }
 
@@ -2977,20 +3101,24 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         Color xTickColor = cancelling ? StringRedColor : new Color(0.95f, 0.97f, 1f, 0.80f);
         Color yTickColor = cancelling ? StringRedColor : new Color(0.92f, 0.89f, 0.72f, 0.85f);
 
-        // X-Arc: Full Rainbow Hue 0°..360°
+        // X-Arc: Full Rainbow Hue 0°..360° across horizontal angle limit
+        float xLimit = Mathf.Clamp(_horizontalMaxAngle, 15f, 90f);
+        float xMinEdge = 90f - xLimit;
+        float xMaxEdge = 90f + xLimit;
         _xArcLine.enabled = true;
-        if (cancelling) DrawSemicircleArc(_xArcLine, anchorPos, cardRight, cardOutward, radius, StringRedColor);
-        else DrawSemicircleArcGradient(_xArcLine, anchorPos, cardRight, cardOutward, radius, GetCccHueGradient(), 0.0052f);
+        if (cancelling) DrawSemicircleArc(_xArcLine, anchorPos, cardRight, cardOutward, radius, StringRedColor, xLimit);
+        else DrawSemicircleArcGradient(_xArcLine, anchorPos, cardRight, cardOutward, radius, GetCccHueGradient(), 0.0052f, xLimit);
 
-        float[] hueTickAngles = { 0f, 30f, 60f, 90f, 120f, 150f, 180f };
+        const int hueTickCount = 7;
         for (int i = 0; i < _xArcSpheres.Count; i++)
         {
             _xArcSpheres[i].SetActive(false);
-            if (i < hueTickAngles.Length)
+            if (i < hueTickCount)
             {
                 bool isMajor = i == 0 || i == 3 || i == 6;
+                float tickAngle = Mathf.Lerp(xMinEdge, xMaxEdge, (float)i / (hueTickCount - 1));
                 PlaceArcMarker(_xArcSpheres[i], _xArcSphereRenderers[i], _xArcTicks[i],
-                    anchorPos, cardRight, cardOutward, radius, hueTickAngles[i], xTickColor, cancelling, useProtractor: true, isMajorEdge: isMajor);
+                    anchorPos, cardRight, cardOutward, radius, tickAngle, xTickColor, cancelling, useProtractor: true, isMajorEdge: isMajor);
             }
             else _xArcTicks[i].enabled = false;
         }
@@ -3017,26 +3145,31 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             UpdateLabelPill(_xContinuousReadout, cancelling ? LabelPillRedBg : LabelPillActiveBg);
         }
 
-        // Y-Arc: Luminance 0% (Dark) -> 100% (Light) gradient
+        // Y-Arc: Luminance 0% (Dark) -> 100% (Light) gradient across vertical angle limit
+        float yLimit = Mathf.Clamp(_verticalMaxAngle, 15f, 90f);
+        float yMinEdge = 90f - yLimit;
+        float yMaxEdge = 90f + yLimit;
         _yArcLine.enabled = true;
-        if (cancelling) DrawSemicircleArc(_yArcLine, anchorPos, cardUp, cardOutward, radius, StringRedColor);
-        else DrawSemicircleArcGradient(_yArcLine, anchorPos, cardUp, cardOutward, radius, GetCccLumGradient(), 0.0052f);
+        if (cancelling) DrawSemicircleArc(_yArcLine, anchorPos, cardUp, cardOutward, radius, StringRedColor, yLimit);
+        else DrawSemicircleArcGradient(_yArcLine, anchorPos, cardUp, cardOutward, radius, GetCccLumGradient(), 0.0052f, yLimit);
 
-        float[] lumTickAngles = { 0f, 45f, 90f, 135f, 180f };
+        const int lumTickCount = 5;
         for (int i = 0; i < _yArcSpheres.Count; i++)
         {
             _yArcSpheres[i].SetActive(false);
-            if (i < lumTickAngles.Length)
+            if (i < lumTickCount)
             {
                 bool isMajor = i == 0 || i == 2 || i == 4;
+                float tickAngle = Mathf.Lerp(yMinEdge, yMaxEdge, (float)i / (lumTickCount - 1));
                 PlaceArcMarker(_yArcSpheres[i], _yArcSphereRenderers[i], _yArcTicks[i],
-                    anchorPos, cardUp, cardOutward, radius, lumTickAngles[i], yTickColor, cancelling, useProtractor: true, isMajorEdge: isMajor);
+                    anchorPos, cardUp, cardOutward, radius, tickAngle, yTickColor, cancelling, useProtractor: true, isMajorEdge: isMajor);
             }
             else _yArcTicks[i].enabled = false;
         }
 
         string[] lumEnds = { "Dark", "Light" };
-        float[] lumEndAngles = { 8f, 172f };
+        float lumInset = Mathf.Min(8f, yLimit * 0.12f);
+        float[] lumEndAngles = { yMinEdge + lumInset, yMaxEdge - lumInset };
         for (int i = 0; i < _yArcLabels.Count; i++)
         {
             if (i < 2)
@@ -3116,12 +3249,28 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                 Vector3 finalDir = saveColor && _lastContinuousLenEval.PullDirection.sqrMagnitude > 0.0004f
                     ? _lastContinuousLenEval.PullDirection
                     : _preGrabDir;
-                float finalDist = PullStringEvaluator.ValueToDistance(_savedSat, _minSizeDistance, _maxSizeDistance, 0f, 1f);
+                float finalDist = PullStringEvaluator.ValueToDistance(_savedSat, _minContinuousPullDistance, _maxContinuousPullDistance, 0f, 1f);
                 Vector3 finalPos = _activeAnchorTargetWorld + finalDir * finalDist;
-                cccSlot.TeardropTransform.SetPositionAndRotation(finalPos, Quaternion.LookRotation(finalDir, Vector3.up));
-                cccSlot.IsSuspended = true;
-                cccSlot.SuspendedDistance = finalDist;
-                cccSlot.SuspendedLocalDir = Quaternion.Inverse(_cardRoot.transform.rotation) * finalDir;
+                Vector3 visualAnchor = _cardGlideTargetPos + (_cardRoot.transform.rotation * cccSlot.AnchorTransform.localPosition);
+                Vector3 visualVec = finalPos - visualAnchor;
+                float visualDist = visualVec.magnitude;
+                if (visualDist > 0.005f)
+                {
+                    Vector3 visualDir = visualVec / visualDist;
+                    cccSlot.TeardropTransform.SetPositionAndRotation(finalPos, Quaternion.LookRotation(visualDir, Vector3.up));
+                    cccSlot.IsSuspended = true;
+                    cccSlot.SuspendedDistance = visualDist;
+                    cccSlot.SuspendedLocalDir = Quaternion.Inverse(_cardRoot.transform.rotation) * visualDir;
+                }
+                else
+                {
+                    ResetSlotTeardropToPad(cccSlot);
+                }
+                UpdateCCCIdleVisuals();
+            }
+            else if (IsCardOpen && _slots.Count > 0)
+            {
+                ResetSlotTeardropToPad(_slots[0]);
                 UpdateCCCIdleVisuals();
             }
             return;
@@ -3254,13 +3403,24 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                     ? _lastContinuousLenEval.PullDirection
                     : _preGrabDir;
                 float finalDist = PullStringEvaluator.ValueToDistance(
-                    finalSize, _minSizeDistance, _maxSizeDistance,
+                    finalSize, _minContinuousPullDistance, _maxContinuousPullDistance,
                     NetworkFurnitureCustomizer.MinSize, NetworkFurnitureCustomizer.MaxSize);
                 Vector3 finalPos = _activeAnchorTargetWorld + finalDir * finalDist;
-                slot.TeardropTransform.SetPositionAndRotation(finalPos, Quaternion.LookRotation(finalDir, Vector3.up));
-                slot.IsSuspended = true;
-                slot.SuspendedDistance = finalDist;
-                slot.SuspendedLocalDir = Quaternion.Inverse(_cardRoot.transform.rotation) * finalDir;
+                Vector3 visualAnchor = _cardGlideTargetPos + (_cardRoot.transform.rotation * slot.AnchorTransform.localPosition);
+                Vector3 visualVec = finalPos - visualAnchor;
+                float visualDist = visualVec.magnitude;
+                if (visualDist > 0.005f)
+                {
+                    Vector3 visualDir = visualVec / visualDist;
+                    slot.TeardropTransform.SetPositionAndRotation(finalPos, Quaternion.LookRotation(visualDir, Vector3.up));
+                    slot.IsSuspended = true;
+                    slot.SuspendedDistance = visualDist;
+                    slot.SuspendedLocalDir = Quaternion.Inverse(_cardRoot.transform.rotation) * visualDir;
+                }
+                else
+                {
+                    ResetSlotTeardropToPad(slot);
+                }
             }
             else
             {
@@ -3640,13 +3800,16 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     }
 
     private void DrawSemicircleArcGradient(
-        LineRenderer line, Vector3 center, Vector3 axisDir, Vector3 outwardDir, float radius, Gradient gradient, float width = 0.0045f)
+        LineRenderer line, Vector3 center, Vector3 axisDir, Vector3 outwardDir, float radius, Gradient gradient, float width = 0.0045f, float maxHalfAngle = 90f)
     {
         if (line == null) return;
+        float limit = Mathf.Clamp(maxHalfAngle, 15f, 90f);
+        float minEdge = 90f - limit;
+        float maxEdge = 90f + limit;
         line.positionCount = ArcSegments + 1;
         for (int i = 0; i <= ArcSegments; i++)
         {
-            float angle = (float)i / ArcSegments * 180f;
+            float angle = Mathf.Lerp(minEdge, maxEdge, (float)i / ArcSegments);
             Vector3 dir = PullStringEvaluator.DirectionFromAxisAngle(angle, axisDir, outwardDir);
             line.SetPosition(i, center + dir * radius);
         }
@@ -3840,4 +4003,66 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         _yArcTicks.Clear();
         _yArcLabels.Clear();
     }
+
+#if UNITY_EDITOR
+    [ContextMenu("Save Tuning to XR Origin Prefab")]
+    private void SaveTuningToXROriginPrefab()
+    {
+        const string prefabPath = "Assets/Prefabs/XR Origin (XR Rig).prefab";
+        var root = UnityEditor.PrefabUtility.LoadPrefabContents(prefabPath);
+        if (root == null)
+        {
+            Debug.LogError($"[FurnitureHandleInteractor] Could not load prefab at '{prefabPath}'.", this);
+            return;
+        }
+        try
+        {
+            var dst = root.GetComponentInChildren<FurnitureHandleInteractor>(true);
+            if (dst == null)
+            {
+                Debug.LogError($"[FurnitureHandleInteractor] No FurnitureHandleInteractor found on '{prefabPath}'.", this);
+                return;
+            }
+
+            dst._spawnForwardDistance = _spawnForwardDistance;
+            dst._spawnHeightBelowHead = _spawnHeightBelowHead;
+            dst._spawnPitchAngleOffset = _spawnPitchAngleOffset;
+            dst._useFixedSpawnPitch = _useFixedSpawnPitch;
+            dst._fixedSpawnPitchAngle = _fixedSpawnPitchAngle;
+            dst._autoCloseCardDistance = _autoCloseCardDistance;
+            dst._autoCloseTargetDistance = _autoCloseTargetDistance;
+
+            dst._deadzone = _deadzone;
+            dst._regionStep = _regionStep;
+            dst._maxDiscretePullDistance = _maxDiscretePullDistance;
+            dst._invalidPushThreshold = _invalidPushThreshold;
+            dst._cancelSupinationAngle = _cancelSupinationAngle;
+            dst._cancelExitSupinationAngle = _cancelExitSupinationAngle;
+
+            dst._horizontalMaxAngle = _horizontalMaxAngle;
+            dst._verticalMaxAngle = _verticalMaxAngle;
+            dst._angleCenterHalfBand = _angleCenterHalfBand;
+            dst._coneCenterDeadzone = _coneCenterDeadzone;
+            dst._continuousAngleCenterHalfBand = _continuousAngleCenterHalfBand;
+            dst._minArcRadius = _minArcRadius;
+            dst._maxArcRadius = _maxArcRadius;
+            dst._fixedArcRadius = _fixedArcRadius;
+
+            dst._minContinuousPullDistance = _minContinuousPullDistance;
+            dst._maxContinuousPullDistance = _maxContinuousPullDistance;
+            dst._continuousCardRecedeMultiplier = _continuousCardRecedeMultiplier;
+            dst._continuousCardMaxRecedeDistance = _continuousCardMaxRecedeDistance;
+            dst._cardGlideDuration = _cardGlideDuration;
+
+            UnityEditor.EditorUtility.SetDirty(dst);
+            UnityEditor.PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            UnityEditor.AssetDatabase.SaveAssets();
+            Debug.Log($"[FurnitureHandleInteractor] Saved pull-string tuning parameters to '{prefabPath}'.", this);
+        }
+        finally
+        {
+            UnityEditor.PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+#endif
 }

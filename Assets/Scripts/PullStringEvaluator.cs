@@ -313,13 +313,34 @@ public static class PullStringEvaluator
         int rightCount,
         float centerHalfAngle = 24f)
     {
+        return EvaluateAxisAngleWithLimit(localAxisCoord, localOutwardCoord, leftCount, rightCount, centerHalfAngle, 90f);
+    }
+
+    /// <summary>
+    /// Maps an angle inside [90 - maxHalfAngle, 90 + maxHalfAngle] (with 90° straight out)
+    /// into a center keep-current band and discrete left/right slices, clamping angles past the limit.
+    /// </summary>
+    public static AngularSliceEvaluation EvaluateAxisAngleWithLimit(
+        float localAxisCoord,
+        float localOutwardCoord,
+        int leftCount,
+        int rightCount,
+        float centerHalfAngle,
+        float maxHalfAngle)
+    {
+        float limit = Mathf.Clamp(maxHalfAngle, 15f, 90f);
+        float minEdge = 90f - limit;
+        float maxEdge = 90f + limit;
+
         float outClamped = Mathf.Max(0f, localOutwardCoord);
-        float angle = (outClamped <= 0.00001f && Mathf.Abs(localAxisCoord) <= 0.00001f)
+        float rawAngle = (outClamped <= 0.00001f && Mathf.Abs(localAxisCoord) <= 0.00001f)
             ? 90f
             : Mathf.Clamp(Mathf.Atan2(outClamped, -localAxisCoord) * Mathf.Rad2Deg, 0f, 180f);
+        float angle = Mathf.Clamp(rawAngle, minEdge, maxEdge);
 
-        float lowEdge = Mathf.Clamp(90f - centerHalfAngle, 5f, 89f);
-        float highEdge = Mathf.Clamp(90f + centerHalfAngle, 91f, 175f);
+        float safeCenterHalf = Mathf.Clamp(centerHalfAngle, 2f, Mathf.Max(2f, limit - 2f));
+        float lowEdge = 90f - safeCenterHalf;
+        float highEdge = 90f + safeCenterHalf;
 
         if (angle >= lowEdge && angle <= highEdge)
         {
@@ -337,7 +358,7 @@ public static class PullStringEvaluator
             {
                 return new AngularSliceEvaluation { AngleDegrees = angle, IsCenterKeep = true, StepOffset = 0 };
             }
-            float span = lowEdge;
+            float span = Mathf.Max(1f, lowEdge - minEdge);
             float distFromCenter = lowEdge - angle;
             int step = Mathf.Clamp(Mathf.FloorToInt(distFromCenter / (span / leftCount)) + 1, 1, leftCount);
             return new AngularSliceEvaluation
@@ -353,7 +374,7 @@ public static class PullStringEvaluator
             {
                 return new AngularSliceEvaluation { AngleDegrees = angle, IsCenterKeep = true, StepOffset = 0 };
             }
-            float span = 180f - highEdge;
+            float span = Mathf.Max(1f, maxEdge - highEdge);
             float distFromCenter = angle - highEdge;
             int step = Mathf.Clamp(Mathf.FloorToInt(distFromCenter / (span / rightCount)) + 1, 1, rightCount);
             return new AngularSliceEvaluation
@@ -433,17 +454,27 @@ public static class PullStringEvaluator
     /// </summary>
     public static float SliceCenterAngle(int stepOffset, int leftCount, int rightCount, float centerHalfAngle = 24f)
     {
+        return SliceCenterAngleWithLimit(stepOffset, leftCount, rightCount, centerHalfAngle, 90f);
+    }
+
+    public static float SliceCenterAngleWithLimit(int stepOffset, int leftCount, int rightCount, float centerHalfAngle, float maxHalfAngle)
+    {
         if (stepOffset == 0) return 90f;
-        float lowEdge = Mathf.Clamp(90f - centerHalfAngle, 5f, 89f);
-        float highEdge = Mathf.Clamp(90f + centerHalfAngle, 91f, 175f);
+        float limit = Mathf.Clamp(maxHalfAngle, 15f, 90f);
+        float minEdge = 90f - limit;
+        float maxEdge = 90f + limit;
+        float safeCenterHalf = Mathf.Clamp(centerHalfAngle, 2f, Mathf.Max(2f, limit - 2f));
+        float lowEdge = 90f - safeCenterHalf;
+        float highEdge = 90f + safeCenterHalf;
+
         if (stepOffset < 0 && leftCount > 0)
         {
-            float sliceWidth = lowEdge / leftCount;
+            float sliceWidth = Mathf.Max(1f, lowEdge - minEdge) / leftCount;
             return lowEdge - (Mathf.Abs(stepOffset) - 0.5f) * sliceWidth;
         }
         if (stepOffset > 0 && rightCount > 0)
         {
-            float sliceWidth = (180f - highEdge) / rightCount;
+            float sliceWidth = Mathf.Max(1f, maxEdge - highEdge) / rightCount;
             return highEdge + (stepOffset - 0.5f) * sliceWidth;
         }
         return 90f;
@@ -460,13 +491,30 @@ public static class PullStringEvaluator
         float maxValue = 180f,
         float centerHalfAngle = 14f)
     {
+        return EvaluateContinuousAxisAngleWithLimit(localAxisCoord, localOutwardCoord, minValue, maxValue, centerHalfAngle, 90f);
+    }
+
+    public static ContinuousAngleEvaluation EvaluateContinuousAxisAngleWithLimit(
+        float localAxisCoord,
+        float localOutwardCoord,
+        float minValue,
+        float maxValue,
+        float centerHalfAngle,
+        float maxHalfAngle)
+    {
+        float limit = Mathf.Clamp(maxHalfAngle, 15f, 90f);
+        float minEdge = 90f - limit;
+        float maxEdge = 90f + limit;
+
         float outClamped = Mathf.Max(0f, localOutwardCoord);
-        float angle = (outClamped <= 0.00001f && Mathf.Abs(localAxisCoord) <= 0.00001f)
+        float rawAngle = (outClamped <= 0.00001f && Mathf.Abs(localAxisCoord) <= 0.00001f)
             ? 90f
             : Mathf.Clamp(Mathf.Atan2(outClamped, -localAxisCoord) * Mathf.Rad2Deg, 0f, 180f);
+        float angle = Mathf.Clamp(rawAngle, minEdge, maxEdge);
 
-        float lowEdge = Mathf.Clamp(90f - centerHalfAngle, 5f, 89f);
-        float highEdge = Mathf.Clamp(90f + centerHalfAngle, 91f, 175f);
+        float safeCenterHalf = Mathf.Clamp(centerHalfAngle, 2f, Mathf.Max(2f, limit - 2f));
+        float lowEdge = 90f - safeCenterHalf;
+        float highEdge = 90f + safeCenterHalf;
 
         if (angle >= lowEdge && angle <= highEdge)
         {
@@ -480,7 +528,7 @@ public static class PullStringEvaluator
 
         if (angle < lowEdge)
         {
-            float t = Mathf.Clamp01((lowEdge - angle) / lowEdge);
+            float t = Mathf.Clamp01((lowEdge - angle) / Mathf.Max(1f, lowEdge - minEdge));
             return new ContinuousAngleEvaluation
             {
                 AngleDegrees = angle,
@@ -490,7 +538,7 @@ public static class PullStringEvaluator
         }
         else
         {
-            float t = Mathf.Clamp01((angle - highEdge) / (180f - highEdge));
+            float t = Mathf.Clamp01((angle - highEdge) / Mathf.Max(1f, maxEdge - highEdge));
             return new ContinuousAngleEvaluation
             {
                 AngleDegrees = angle,
@@ -510,12 +558,27 @@ public static class PullStringEvaluator
         float minValue,
         float maxValue)
     {
+        return EvaluateContinuousAxisAngleDirectWithLimit(localAxisCoord, localOutwardCoord, minValue, maxValue, 90f);
+    }
+
+    public static ContinuousAngleEvaluation EvaluateContinuousAxisAngleDirectWithLimit(
+        float localAxisCoord,
+        float localOutwardCoord,
+        float minValue,
+        float maxValue,
+        float maxHalfAngle)
+    {
+        float limit = Mathf.Clamp(maxHalfAngle, 15f, 90f);
+        float minEdge = 90f - limit;
+        float maxEdge = 90f + limit;
+
         float outClamped = Mathf.Max(0f, localOutwardCoord);
-        float angle = (outClamped <= 0.00001f && Mathf.Abs(localAxisCoord) <= 0.00001f)
+        float rawAngle = (outClamped <= 0.00001f && Mathf.Abs(localAxisCoord) <= 0.00001f)
             ? 90f
             : Mathf.Clamp(Mathf.Atan2(outClamped, -localAxisCoord) * Mathf.Rad2Deg, 0f, 180f);
+        float angle = Mathf.Clamp(rawAngle, minEdge, maxEdge);
 
-        float t = angle / 180f;
+        float t = Mathf.Clamp01((angle - minEdge) / Mathf.Max(1f, maxEdge - minEdge));
         return new ContinuousAngleEvaluation
         {
             AngleDegrees = angle,
@@ -561,11 +624,22 @@ public static class PullStringEvaluator
         int optionCount,
         float centerDeadzoneDegrees = 20f)
     {
+        return EvaluateConeAngleWithLimit(pullOutwardNormal, pullDirection, optionCount, centerDeadzoneDegrees, 90f);
+    }
+
+    public static AngularSliceEvaluation EvaluateConeAngleWithLimit(
+        Vector3 pullOutwardNormal,
+        Vector3 pullDirection,
+        int optionCount,
+        float centerDeadzoneDegrees,
+        float maxTiltAngle)
+    {
         Vector3 normal = pullOutwardNormal.sqrMagnitude > 0.0001f ? pullOutwardNormal.normalized : Vector3.back;
         Vector3 dir = pullDirection.sqrMagnitude > 0.0001f ? pullDirection.normalized : normal;
 
-        float tilt = Mathf.Clamp(Vector3.Angle(normal, dir), 0f, 90f);
-        float deadzone = Mathf.Clamp(centerDeadzoneDegrees, 5f, 80f);
+        float limit = Mathf.Clamp(maxTiltAngle, 15f, 90f);
+        float tilt = Mathf.Clamp(Vector3.Angle(normal, dir), 0f, limit);
+        float deadzone = Mathf.Clamp(centerDeadzoneDegrees, 2f, Mathf.Max(2f, limit - 2f));
 
         if (optionCount <= 0 || tilt <= deadzone)
         {
@@ -577,7 +651,7 @@ public static class PullStringEvaluator
             };
         }
 
-        float span = 90f - deadzone;
+        float span = Mathf.Max(1f, limit - deadzone);
         float sliceWidth = span / optionCount;
         int step = Mathf.Clamp(Mathf.FloorToInt((tilt - deadzone) / sliceWidth) + 1, 1, optionCount);
         return new AngularSliceEvaluation
@@ -589,13 +663,19 @@ public static class PullStringEvaluator
     }
 
     /// <summary>
-    /// Computes the center tilt angle (in degrees away from straight-out, [deadzone..90]) for a 1-based cone step.
+    /// Computes the center tilt angle (in degrees away from straight-out, [deadzone..maxTilt]) for a 1-based cone step.
     /// </summary>
     public static float ConeSliceCenterTilt(int step, int optionCount, float centerDeadzoneDegrees = 20f)
     {
+        return ConeSliceCenterTiltWithLimit(step, optionCount, centerDeadzoneDegrees, 90f);
+    }
+
+    public static float ConeSliceCenterTiltWithLimit(int step, int optionCount, float centerDeadzoneDegrees, float maxTiltAngle)
+    {
         if (step <= 0 || optionCount <= 0) return 0f;
-        float deadzone = Mathf.Clamp(centerDeadzoneDegrees, 5f, 80f);
-        float sliceWidth = (90f - deadzone) / optionCount;
+        float limit = Mathf.Clamp(maxTiltAngle, 15f, 90f);
+        float deadzone = Mathf.Clamp(centerDeadzoneDegrees, 2f, Mathf.Max(2f, limit - 2f));
+        float sliceWidth = Mathf.Max(1f, limit - deadzone) / optionCount;
         return deadzone + (Mathf.Clamp(step, 1, optionCount) - 0.5f) * sliceWidth;
     }
 
