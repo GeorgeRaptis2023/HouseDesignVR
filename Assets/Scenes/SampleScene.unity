@@ -3572,7 +3572,7 @@ MonoBehaviour:
   _menuButtonSpacing: 14
   _menuButtonsLeftMargin: 68
   _menuButtonsYOffset: -45
-  _startupMenuMode: 0
+  _startupMenuMode: 1
   _startupXrRigPrefab: {fileID: 1125305931981537070, guid: 8ec1e8289515af7488e5ec995ebd976e, type: 3}
   _vrMenuDistance: 2.4
   _vrMenuHeightOffset: -0.08
@@ -3596,6 +3596,7 @@ MonoBehaviour:
   _entranceDoorPrefab: {fileID: 1621344227884394, guid: cbadd0ff450ed6f4d8d7f4224f6d0414, type: 3}
   _interiorDoorPrefab: {fileID: 1949671195395142, guid: 35ca5007b9b280f4f93ae97058146c54, type: 3}
   _windowPrefab: {fileID: 0}
+  _balconyDoorPrefab: {fileID: 0}
   _interiorDoorOpenAngle: 95
 --- !u!114 &2091898070
 MonoBehaviour:
@@ -3615,8 +3616,8 @@ MonoBehaviour:
   _worldMinInterval: 0.06
   _playAmbienceOnStart: 1
   _ambienceToggleKey: 28
-  _indoorAirLoop: {fileID: 8300000, guid: 58b2f6b1fe15c344096a3d7d8846a573, type: 3}
-  _indoorAirVolume: 0.1
+  _indoorAirLoop: {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50110, type: 3}
+  _indoorAirVolume: 0.168
   _musicLoop: {fileID: 0}
   _musicVolume: 0.16
   _musicDuckCutoff: 1600
@@ -3624,23 +3625,33 @@ MonoBehaviour:
   - {fileID: 8300000, guid: cd5ea88fbf32e0749862826dc1cd9da9, type: 3}
   _uiHoverClips:
   - {fileID: 8300000, guid: cd5ea88fbf32e0749862826dc1cd9da9, type: 3}
-  _menuOpenClip: {fileID: 8300000, guid: 8e45b6e842648f84a992908cf1ccca65, type: 3}
+  _menuOpenClip: {fileID: 8300000, guid: a4a227a21e440b444874b9b274716c31, type: 3}
   _menuCloseClip: {fileID: 8300000, guid: cd5ea88fbf32e0749862826dc1cd9da9, type: 3}
   _cardToggleClip: {fileID: 8300000, guid: bff026b63c37b6a4c989ffe20a194350, type: 3}
-  _modeToggleClip: {fileID: 8300000, guid: 898947bb4e594364aa43a3310ae98823, type: 3}
+  _modeToggleClip: {fileID: 8300000, guid: 20a20d0c570db6243bdf7ecd705f260f, type: 3}
   _typingClips:
   - {fileID: 8300000, guid: 2a028019ce9295a48b645af0dbf67524, type: 3}
   _sendToVrClip: {fileID: 8300000, guid: cebfd32827c796f499064c1f73c36dde, type: 3}
   _vrConnectedClip: {fileID: 8300000, guid: 9830b704477827e4ba71861a3ce6e1b5, type: 3}
-  _pinPlaceClip: {fileID: 8300000, guid: 1f90eafcef538744fa8fbc9b098f2deb, type: 3}
-  _notePublishClip: {fileID: 8300000, guid: 898947bb4e594364aa43a3310ae98823, type: 3}
-  _vrTeleportClip: {fileID: 0}
+  _pinPlaceClip: {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50106, type: 3}
+  _notePublishClip: {fileID: 8300000, guid: 59eb765e3ca9f804f888dfaddaebb564, type: 3}
+  _vrTeleportClip: {fileID: 8300000, guid: 2d65d0315b1cf254a8c218c465bf840b, type: 3}
   _objectGrabClip: {fileID: 0}
   _objectPlaceClip: {fileID: 0}
   _objectImpactClip: {fileID: 0}
   _wallPaintClip: {fileID: 0}
   _lightToggleClip: {fileID: 0}
-  _errorClip: {fileID: 8300000, guid: c204f18d57b981649a14e6c3a20ba8c8, type: 3}
+  _errorClip: {fileID: 8300000, guid: be828f05d4a991149ae3a6cd30faa651, type: 3}
+  _pinModeClip: {fileID: 8300000, guid: 170f4d23b94205641885ee59225ade0d, type: 3}
+  _pinReclickClip: {fileID: 8300000, guid: ff0a5c6459642cd4799c13e7eef7d92e, type: 3}
+  _pinPingClip: {fileID: 8300000, guid: 59eb765e3ca9f804f888dfaddaebb564, type: 3}
+  _pinDeleteClip: {fileID: 8300000, guid: b1c2d3e4f5a64789b0c1d2e3f4a50109, type: 3}
+  _stringGrabClip: {fileID: 8300000, guid: 170f4d23b94205641885ee59225ade0d, type: 3}
+  _stringDiscreteTickClip: {fileID: 8300000, guid: 5d974aa761ca1024d8b3d0cf81078f0e, type: 3}
+  _stringContinuousTickClip: {fileID: 8300000, guid: 8cdaa1a5b5bda3f4581f83821d72d54d, type: 3}
+  _stringLimitBumpClip: {fileID: 0}
+  _stringCommitClip: {fileID: 0}
+  _stringCancelClip: {fileID: 0}
 --- !u!1 &2103104374
 GameObject:
   m_ObjectHideFlags: 0
