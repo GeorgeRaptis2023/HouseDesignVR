@@ -156,6 +156,8 @@ public class NetworkUI : MonoBehaviour
 
     private bool _servicesReady;
     private bool _isConnecting;
+    private bool _clientHandshakeInProgress;
+    private NetworkManager _boundNetworkManager;
     private string _activeJoinCode = string.Empty;
 
     private LanJoinCodeBroadcaster _lanBroadcaster;
@@ -179,6 +181,7 @@ public class NetworkUI : MonoBehaviour
 
     private async void Start()
     {
+        TryBindNetworkCallbacks();
         TryEnsureStartupXrRig();
         await InitializeUnityServicesAsync();
     }
@@ -186,16 +189,19 @@ public class NetworkUI : MonoBehaviour
     private void OnEnable()
     {
         _toggleHudAction?.Enable();
+        TryBindNetworkCallbacks();
     }
 
     private void OnDisable()
     {
         _toggleHudAction?.Disable();
+        UnbindNetworkCallbacks();
         StopLanDiscovery();
     }
 
     private void OnDestroy()
     {
+        UnbindNetworkCallbacks();
         StopLanDiscovery();
         if (_instance == this) _instance = null;
         if (_toggleHudAction != null)
@@ -233,8 +239,15 @@ public class NetworkUI : MonoBehaviour
 
     private void Update()
     {
+        TryBindNetworkCallbacks();
         var manager = NetworkManager.Singleton;
-        bool connected = manager != null && (manager.IsClient || manager.IsServer);
+        bool connected = manager != null && (manager.IsServer || manager.IsConnectedClient);
+        bool clientConnecting = manager != null && manager.IsClient && !manager.IsServer && !manager.IsConnectedClient;
+
+        if (_clientHandshakeInProgress && !connected && !clientConnecting)
+        {
+            HandleClientConnectFailed(manager, transportFailure: false);
+        }
 
         if (_startOverlay != null && _startOverlay.activeSelf == connected)
         {
@@ -245,7 +258,7 @@ public class NetworkUI : MonoBehaviour
         {
             UpdateDiagonalDividerLive();
 
-            if (!_isConnecting)
+            if (!_isConnecting && !clientConnecting)
             {
                 if (_servicesReady && _playButton != null && !_playButton.interactable)
                 {
@@ -423,15 +436,125 @@ public class NetworkUI : MonoBehaviour
         DisposeLanListener();
     }
 
+    private void TryBindNetworkCallbacks()
+    {
+        var manager = NetworkManager.Singleton;
+        if (manager == null || manager == _boundNetworkManager) return;
+
+        UnbindNetworkCallbacks();
+        _boundNetworkManager = manager;
+        _boundNetworkManager.OnClientConnectedCallback += OnNetworkClientConnected;
+        _boundNetworkManager.OnClientDisconnectCallback += OnNetworkClientDisconnected;
+        _boundNetworkManager.OnTransportFailure += OnNetworkTransportFailure;
+    }
+
+    private void UnbindNetworkCallbacks()
+    {
+        if (_boundNetworkManager == null) return;
+        _boundNetworkManager.OnClientConnectedCallback -= OnNetworkClientConnected;
+        _boundNetworkManager.OnClientDisconnectCallback -= OnNetworkClientDisconnected;
+        _boundNetworkManager.OnTransportFailure -= OnNetworkTransportFailure;
+        _boundNetworkManager = null;
+    }
+
+    private void OnNetworkClientConnected(ulong clientId)
+    {
+        var manager = NetworkManager.Singleton;
+        if (manager == null) return;
+
+        if (!manager.IsServer && clientId == manager.LocalClientId)
+        {
+            _clientHandshakeInProgress = false;
+            SetFooterMessage(string.Empty);
+            Debug.Log($"[Relay] PC Client connected to VR Host (localClientId={clientId}).");
+        }
+        else if (manager.IsServer && clientId != NetworkManager.ServerClientId)
+        {
+            Debug.Log($"[Relay] PC Client joined VR Host (clientId={clientId}).");
+        }
+    }
+
+    private void OnNetworkClientDisconnected(ulong clientId)
+    {
+        var manager = NetworkManager.Singleton;
+        if (manager == null) return;
+
+        if (manager.IsServer)
+        {
+            if (clientId != NetworkManager.ServerClientId)
+            {
+                string serverReason = string.IsNullOrWhiteSpace(manager.DisconnectReason) ? "none" : manager.DisconnectReason;
+                Debug.LogWarning($"[Relay] Client {clientId} disconnected from Host (reason: {serverReason}).");
+            }
+            return;
+        }
+
+        if (clientId == manager.LocalClientId || clientId == NetworkManager.ServerClientId || _clientHandshakeInProgress)
+        {
+            HandleClientConnectFailed(manager, transportFailure: false);
+        }
+    }
+
+    private void OnNetworkTransportFailure()
+    {
+        var manager = NetworkManager.Singleton;
+        if (manager == null || !manager.IsServer)
+        {
+            HandleClientConnectFailed(manager, transportFailure: true);
+        }
+        else
+        {
+            Debug.LogError("[Relay] Host UnityTransport failure.");
+        }
+    }
+
+    private void HandleClientConnectFailed(NetworkManager manager, bool transportFailure)
+    {
+        _clientHandshakeInProgress = false;
+        string rawReason = manager != null ? manager.DisconnectReason : string.Empty;
+
+        string displayMessage;
+        if (transportFailure)
+        {
+            displayMessage = "Relay transport error (UDP/DTLS blocked or dropped — check Firewall / Console)";
+        }
+        else if (!string.IsNullOrWhiteSpace(rawReason))
+        {
+            displayMessage = $"Disconnected: {rawReason}";
+        }
+        else
+        {
+            displayMessage = "Connection rejected or timed out (check matching build, Relay & Console)";
+        }
+
+        Debug.LogError($"[Relay] PC Client disconnect/failure: {displayMessage}");
+        SoundEffectsManager.PlayError();
+        SetFooterMessage($"<color=#FF8C82>{displayMessage}</color>");
+        SetConnectButtonsInteractable(_servicesReady);
+    }
+
+    private static string BuildUniqueAuthProfile()
+    {
+        int pid = System.Diagnostics.Process.GetCurrentProcess().Id;
+        string role = HasMultiplayerPlayModeTag("pc") ? "pc" : "p";
+        return $"{role}_{pid}";
+    }
+
     private async Task InitializeUnityServicesAsync()
     {
         try
         {
             SetFooterMessage("Connecting to Unity Relay services...");
 
+            string profile = BuildUniqueAuthProfile();
             if (UnityServices.State != ServicesInitializationState.Initialized)
             {
-                await UnityServices.InitializeAsync();
+                var options = new InitializationOptions().SetProfile(profile);
+                await UnityServices.InitializeAsync(options);
+            }
+            else if (!AuthenticationService.Instance.IsSignedIn)
+            {
+                AuthenticationService.Instance.SwitchProfile(profile);
             }
 
             if (!AuthenticationService.Instance.IsSignedIn)
@@ -439,6 +562,7 @@ public class NetworkUI : MonoBehaviour
                 await AuthenticationService.Instance.SignInAnonymouslyAsync();
             }
 
+            Debug.Log($"[Relay] Unity Services ready (profile={profile}, playerId={AuthenticationService.Instance.PlayerId}).");
             _servicesReady = true;
             SetConnectButtonsInteractable(true);
             SetFooterMessage(string.Empty);
@@ -468,7 +592,7 @@ public class NetworkUI : MonoBehaviour
 
         try
         {
-            Allocation allocation = await RelayService.Instance.CreateAllocationAsync(1);
+            Allocation allocation = await RelayService.Instance.CreateAllocationAsync(4);
             _activeJoinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
 
             var transport = manager.GetComponent<UnityTransport>();
@@ -536,20 +660,25 @@ public class NetworkUI : MonoBehaviour
             manager.NetworkConfig.ConnectionData = Array.Empty<byte>();
 
             TeardownStartupXrRig(restoreSceneCamera: true);
+            TryBindNetworkCallbacks();
+            _clientHandshakeInProgress = true;
+            SetFooterMessage("Connecting to VR Host...");
 
             if (!manager.StartClient())
             {
+                _clientHandshakeInProgress = false;
                 SoundEffectsManager.PlayError();
-                SetFooterMessage("Failed to start Client.");
+                SetFooterMessage("<color=#FF8C82>Failed to start Client — see Console.</color>");
                 SetConnectButtonsInteractable(true);
                 TryEnsureStartupXrRig();
             }
         }
         catch (Exception e)
         {
+            _clientHandshakeInProgress = false;
             Debug.LogError($"[Relay] StartClientWithRelay failed: {e}");
             SoundEffectsManager.PlayError();
-            SetFooterMessage("Invalid or expired Join Code — try again.");
+            SetFooterMessage($"<color=#FF8C82>Relay join error: {e.Message}</color>");
             SetConnectButtonsInteractable(true);
         }
         finally
@@ -1334,8 +1463,9 @@ public class NetworkUI : MonoBehaviour
         var footerRect = _footerLabel.rectTransform;
         footerRect.anchorMin = footerRect.anchorMax = new Vector2(0f, 0.5f);
         footerRect.pivot = new Vector2(0f, 0.5f);
-        footerRect.anchoredPosition = new Vector2(_menuButtonsLeftMargin + 18f, initialExitY - (_menuButtonSize.y * 0.5f) - 24f);
-        footerRect.sizeDelta = new Vector2(520f, 24f);
+        footerRect.anchoredPosition = new Vector2(_menuButtonsLeftMargin + 18f, initialExitY - (_menuButtonSize.y * 0.5f) - 34f);
+        footerRect.sizeDelta = new Vector2(560f, 48f);
+        _footerLabel.textWrappingMode = TextWrappingModes.Normal;
 
         ApplyStartMenuMode(ShouldUseStartupXrRig());
     }
@@ -1378,7 +1508,7 @@ public class NetworkUI : MonoBehaviour
         {
             _footerLabel.rectTransform.anchoredPosition = new Vector2(
                 _menuButtonsLeftMargin + 18f,
-                exitY - (_menuButtonSize.y * 0.5f) - 24f);
+                exitY - (_menuButtonSize.y * 0.5f) - 34f);
         }
     }
 
