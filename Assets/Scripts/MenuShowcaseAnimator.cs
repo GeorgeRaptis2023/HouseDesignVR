@@ -21,16 +21,60 @@ public class MenuShowcaseAnimator : MonoBehaviour
     [SerializeField] private float _popLiftOffset = 0.12f; // Ελαφρύ «κάθισμα» από ψηλά
     [SerializeField] private bool _shuffleOrder = false;
 
+    public readonly struct PropBlueprint
+    {
+        public readonly int Index;
+        public readonly Transform Transform;
+        public readonly string Name;
+        public readonly Vector3 WorldPosition;
+        public readonly Quaternion WorldRotation;
+        public readonly Quaternion MeshWorldRotation;
+        public readonly bool HasMeshRotation;
+
+        public PropBlueprint(int index, Transform transform, string name, Vector3 worldPosition, Quaternion worldRotation, Quaternion meshWorldRotation, bool hasMeshRotation)
+        {
+            Index = index;
+            Transform = transform;
+            Name = name;
+            WorldPosition = worldPosition;
+            WorldRotation = worldRotation;
+            MeshWorldRotation = meshWorldRotation;
+            HasMeshRotation = hasMeshRotation;
+        }
+    }
+
     private sealed class PropEntry
     {
         public Transform Transform;
         public Vector3 TargetScale;
         public Vector3 TargetLocalPos;
+        public bool KeepVisibleWhenConnected;
     }
 
     private readonly List<PropEntry> _props = new List<PropEntry>();
+    private readonly List<PropBlueprint> _blueprints = new List<PropBlueprint>();
+    private bool _cached;
     private Coroutine _showcaseRoutine;
     private bool _isShowing;
+
+    public IReadOnlyList<PropBlueprint> GetBlueprints()
+    {
+        if (!_cached) CacheProps();
+        return _blueprints;
+    }
+
+    public void SetKeepVisibleWhenConnected(int index, bool keepVisible)
+    {
+        if (!_cached) CacheProps();
+        if (index < 0 || index >= _props.Count) return;
+        _props[index].KeepVisibleWhenConnected = keepVisible;
+        if (keepVisible && IsNetworkActive() && _props[index].Transform != null)
+        {
+            _props[index].Transform.localScale = _props[index].TargetScale;
+            _props[index].Transform.localPosition = _props[index].TargetLocalPos;
+            _props[index].Transform.gameObject.SetActive(true);
+        }
+    }
 
     private void Awake()
     {
@@ -58,7 +102,7 @@ public class MenuShowcaseAnimator : MonoBehaviour
         if (connected && _isShowing)
         {
             StopShowcase();
-            HideAllImmediate();
+            HideAllImmediate(forConnectedSession: true);
         }
         else if (!connected && !_isShowing && _props.Count > 0)
         {
@@ -68,7 +112,10 @@ public class MenuShowcaseAnimator : MonoBehaviour
 
     private void CacheProps()
     {
+        if (_cached) return;
+        _cached = true;
         _props.Clear();
+        _blueprints.Clear();
         for (int i = 0; i < transform.childCount; i++)
         {
             Transform child = transform.GetChild(i);
@@ -78,6 +125,16 @@ public class MenuShowcaseAnimator : MonoBehaviour
                 TargetScale = child.localScale,
                 TargetLocalPos = child.localPosition
             });
+
+            var mf = child.GetComponentInChildren<MeshFilter>(true);
+            _blueprints.Add(new PropBlueprint(
+                i,
+                child,
+                child.name,
+                child.position,
+                child.rotation,
+                mf != null ? mf.transform.rotation : child.rotation,
+                mf != null));
         }
     }
 
@@ -217,11 +274,18 @@ public class MenuShowcaseAnimator : MonoBehaviour
         prop.Transform.gameObject.SetActive(false);
     }
 
-    private void HideAllImmediate()
+    private void HideAllImmediate(bool forConnectedSession = false)
     {
         for (int i = 0; i < _props.Count; i++)
         {
             if (_props[i].Transform == null) continue;
+            if (forConnectedSession && _props[i].KeepVisibleWhenConnected)
+            {
+                _props[i].Transform.localScale = _props[i].TargetScale;
+                _props[i].Transform.localPosition = _props[i].TargetLocalPos;
+                _props[i].Transform.gameObject.SetActive(true);
+                continue;
+            }
             _props[i].Transform.localScale = Vector3.zero;
             _props[i].Transform.localPosition = _props[i].TargetLocalPos;
             _props[i].Transform.gameObject.SetActive(false);

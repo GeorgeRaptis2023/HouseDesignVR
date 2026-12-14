@@ -3477,6 +3477,7 @@ GameObject:
   - component: {fileID: 2091898068}
   - component: {fileID: 2091898069}
   - component: {fileID: 2091898070}
+  - component: {fileID: 1910000146}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -3860,6 +3861,21 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 2128440355}
   m_SourcePrefab: {fileID: 100100000, guid: 3b7bd30b2f97ae84f925b57cc5904e02, type: 3}
+--- !u!114 &1910000146
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2091898063}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e1d6d065a2f44fea362783f29ae6f49, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StartingRoomFurnitureSpawner
+  ShowTopMostFoldoutHeaderGroup: 1
+  _showcase: {fileID: 1880221700}
+  _catalog: {fileID: 11400000, guid: ea24e598941f7874c8f86747a8fa0b18, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
