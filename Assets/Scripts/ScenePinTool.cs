@@ -30,6 +30,7 @@ public class ScenePinTool : NetworkBehaviour
     private bool _previousCursorVisible;
     private GameObject _preview;
     private int _pcMask;
+    private FurnitureHandleInteractor _furnitureInteractor;
 
     private bool IsPC => OwnerClientId != NetworkManager.ServerClientId;
     public bool IsPlacing { get; private set; }
@@ -42,7 +43,7 @@ public class ScenePinTool : NetworkBehaviour
     private void Awake()
     {
         _pcArm = new InputAction("Toggle PC pin", InputActionType.Button, "<Keyboard>/p");
-        _vrArm = new InputAction("Toggle VR pin", InputActionType.Button, "<XRController>{RightHand}/secondaryButton");
+        _vrArm = new InputAction("Toggle VR pin", InputActionType.Button, "<XRController>{RightHand}/primaryButton");
         _click = new InputAction("Place PC pin", InputActionType.Button, "<Mouse>/leftButton");
         _trigger = new InputAction("Place VR pin", InputActionType.Button, "<XRController>{RightHand}/{TriggerButton}");
         _pointer = new InputAction("Pin pointer", InputActionType.Value, "<Mouse>/position");
@@ -57,6 +58,7 @@ public class ScenePinTool : NetworkBehaviour
 
         int hidden = LayerMask.NameToLayer("PCInvisible");
         _pcMask = hidden < 0 ? ~0 : ~(1 << hidden);
+        _furnitureInteractor = GetComponent<FurnitureHandleInteractor>();
     }
 
     public override void OnNetworkSpawn()
@@ -143,10 +145,27 @@ public class ScenePinTool : NetworkBehaviour
         return _rightInteractor.TryGetCurrentUIRaycastResult(out var hit) && hit.gameObject != null;
     }
 
+    public void CancelPlacementFromExternalTool()
+    {
+        if (IsPlacing || _armPending)
+        {
+            StopPlacement(playCancelSound: false);
+        }
+    }
+
     private void StartPlacement()
     {
         if (SharedScenePins.Instance == null || !SharedScenePins.Instance.IsSpawned || (IsPC && PCTextBusy())) return;
-        if (!IsPC && IsBlocked()) return;
+        if (!IsPC)
+        {
+            if (_furnitureInteractor == null) _furnitureInteractor = GetComponent<FurnitureHandleInteractor>();
+            if (_furnitureInteractor != null && (_furnitureInteractor.IsCardOpen || FurnitureHandleInteractor.VRCardActive))
+            {
+                _furnitureInteractor.DismissCardForExternalTool();
+            }
+
+            if (IsBlocked()) return;
+        }
 
         IsPlacing = true;
         if (IsPC)

@@ -34,7 +34,7 @@ public class VRFurnitureCarousel : Unity.Netcode.NetworkBehaviour
     private void Awake()
     {
         _previewRatio *= 0.5f;
-        _toggle=new UnityEngine.InputSystem.InputAction("Furniture circle",UnityEngine.InputSystem.InputActionType.Button,"<XRController>{RightHand}/primaryButton");
+        _toggle=new UnityEngine.InputSystem.InputAction("Furniture circle",UnityEngine.InputSystem.InputActionType.Button,"<XRController>{LeftHand}/{MenuButton}");
         _trigger=new UnityEngine.InputSystem.InputAction("Choose furniture",UnityEngine.InputSystem.InputActionType.Button,"<XRController>{RightHand}/{TriggerButton}");
         _scroll=new UnityEngine.InputSystem.InputAction("Scroll furniture",UnityEngine.InputSystem.InputActionType.Value,"<XRController>{RightHand}/primary2DAxis");
         _toggle.performed+=OnToggle;_trigger.performed+=OnTrigger;_scroll.performed+=OnScroll;_scroll.canceled+=OnScroll;
@@ -82,7 +82,7 @@ public class VRFurnitureCarousel : Unity.Netcode.NetworkBehaviour
     {
         for(int i=0;i<_minis.Count;i++)foreach(var renderer in _minis[i].GetComponentsInChildren<Renderer>())
         {if(i==_index){var block=new MaterialPropertyBlock();block.SetColor("_BaseColor",new Color(1f,0.8f,0.3f));renderer.SetPropertyBlock(block);}else renderer.SetPropertyBlock(null);}
-        if(_ids.Count>0 && _catalog.TryGet(_ids[_index],out var item))Show(item.DisplayName+"  "+(_index+1)+" / "+_ids.Count+"\nTrigger: choose   A: close");
+        if(_ids.Count>0 && _catalog.TryGet(_ids[_index],out var item))Show(item.DisplayName+"  "+(_index+1)+" / "+_ids.Count+"\nTrigger: choose   Menu: close");
     }
     private void Open()
     {
@@ -109,7 +109,7 @@ public class VRFurnitureCarousel : Unity.Netcode.NetworkBehaviour
     {
         if(_ids.Count==0 || !_catalog.TryGet(_ids[_index],out var item))return;
         _chosen=item.Id;_batch=_palette.Current.Batch;_placing=true;ClearMinis();_ghost=Instantiate(item.PreviewPrefab);_ghost.transform.localScale=item.Scale;
-        Show(item.DisplayName+"\nAim at floor. Trigger: place   A: cancel");
+        Show(item.DisplayName+"\nAim at floor. Trigger: place   Menu: cancel");
     }
     private void TintGhost(bool valid)
     {
