@@ -1138,6 +1138,11 @@ public class NetworkUI : MonoBehaviour
         {
             _vrWorldStatusDot.color = pcConnected ? StatusConnected : StatusWaiting;
         }
+
+        if (_joinCodePillRect != null && _joinCodePillRect.gameObject.activeSelf == pcConnected)
+        {
+            _joinCodePillRect.gameObject.SetActive(!pcConnected);
+        }
     }
 
     private void UpdateVrHudAnimations()
@@ -1161,7 +1166,7 @@ public class NetworkUI : MonoBehaviour
 
     private void UpdateVrWorldCodeUI(NetworkManager manager, bool showVrHud)
     {
-        bool showWorld = showVrHud && XRSettings.isDeviceActive;
+        bool showWorld = showVrHud && XRSettings.isDeviceActive && !IsPcClientConnected(manager);
         if (!showWorld)
         {
             if (_vrWorldCodeRoot != null && _vrWorldCodeRoot.activeSelf)
