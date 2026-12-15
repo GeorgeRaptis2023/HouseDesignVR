@@ -104,6 +104,7 @@ public class NetworkGrabbable : Unity.Netcode.NetworkBehaviour, UnityEngine.XR.I
         var player = component.GetComponentInParent<Unity.Netcode.NetworkObject>();
         if (player == null || !player.IsPlayerObject || !player.IsOwner) return false;
         if (IsLocallyHeld) return true;
+        if (FurnitureHandleInteractor.ShouldBlockFurnitureGrab(interactor)) return false;
         if (!_requestPending && interactor.isSelectActive)
         {
             _requestInteractor = interactor;

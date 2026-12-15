@@ -387,6 +387,34 @@ public static class PullStringEvaluator
     }
 
     /// <summary>
+    /// Computes the virtual anchor offset behind the visual card anchor when a continuous string's
+    /// card recede is smaller than the current value's pull distance. Preserving this offset across
+    /// repeated grabs of a suspended handle prevents any value jump on re-grab.
+    /// </summary>
+    public static float ComputeRecededEvalOffset(float initDist, float recedeDist)
+    {
+        return Mathf.Max(0f, initDist - Mathf.Max(0f, recedeDist));
+    }
+
+    /// <summary>
+    /// Returns true when the hand is within <paramref name="proximityRadius"/> of a teardrop handle's
+    /// tip or bulb center, used both to initiate direct pulls and to prioritize string grabs over furniture behind the card.
+    /// </summary>
+    public static bool IsHandWithinTearProximity(
+        Vector3 handPos,
+        Vector3 teardropTipPos,
+        Vector3 teardropForward,
+        float teardropLength,
+        float proximityRadius)
+    {
+        if (proximityRadius <= 0f) return false;
+        Vector3 dir = teardropForward.sqrMagnitude > 0.0001f ? teardropForward.normalized : Vector3.back;
+        Vector3 bulbCenter = teardropTipPos + dir * (teardropLength * 0.55f);
+        float dist = Mathf.Min(Vector3.Distance(handPos, bulbCenter), Vector3.Distance(handPos, teardropTipPos));
+        return dist <= proximityRadius;
+    }
+
+    /// <summary>
     /// Evaluates all three discrete dimensions of the DDD (Triple Discrete) tear:
     /// Length -> Material Finish, Horizontal X angle (0..180) -> Furniture Model offset,
     /// Vertical Y angle (0..180) -> Snap Rotation (-180..+180 in 45° steps).
@@ -405,6 +433,28 @@ public static class PullStringEvaluator
         int xRightCount,
         float centerHalfAngle = 24f,
         float invalidPushThreshold = 0.025f)
+    {
+        return EvaluateTripleDiscretePullWithLimits(
+            anchorPos, cardRight, cardUp, pullOutwardNormal, handlePos,
+            deadzone, stepSize, lengthOptionCount, xLeftCount, xRightCount,
+            centerHalfAngle, invalidPushThreshold, 90f, 90f);
+    }
+
+    public static TripleDiscreteEvaluation EvaluateTripleDiscretePullWithLimits(
+        Vector3 anchorPos,
+        Vector3 cardRight,
+        Vector3 cardUp,
+        Vector3 pullOutwardNormal,
+        Vector3 handlePos,
+        float deadzone,
+        float stepSize,
+        int lengthOptionCount,
+        int xLeftCount,
+        int xRightCount,
+        float centerHalfAngle,
+        float invalidPushThreshold,
+        float horizontalMaxAngle,
+        float verticalMaxAngle)
     {
         PullEvaluation lengthEval = EvaluateDiscretePull(
             anchorPos, pullOutwardNormal, handlePos,
@@ -431,12 +481,12 @@ public static class PullStringEvaluator
         float localY = Vector3.Dot(delta, up);
         float localOut = Vector3.Dot(delta, outward);
 
-        // X angle: 0° = left, 90° = straight out, 180° = right -> furniture models
-        AngularSliceEvaluation xEval = EvaluateAxisAngle(localX, localOut, xLeftCount, xRightCount, centerHalfAngle);
+        // X angle: left -> 90° straight out -> right -> furniture models
+        AngularSliceEvaluation xEval = EvaluateAxisAngleWithLimit(localX, localOut, xLeftCount, xRightCount, centerHalfAngle, horizontalMaxAngle);
 
-        // Y angle: 0°..90° -> rotate left up to 180° in 45° intervals (-45,-90,-135,-180);
-        //          90°..180° -> rotate right up to 180° in 45° intervals (+45,+90,+135,+180).
-        AngularSliceEvaluation yEval = EvaluateAxisAngle(localY, localOut, 4, 4, centerHalfAngle);
+        // Y angle: lower half -> rotate left up to 180° in 45° intervals (-45,-90,-135,-180);
+        //          upper half -> rotate right up to 180° in 45° intervals (+45,+90,+135,+180).
+        AngularSliceEvaluation yEval = EvaluateAxisAngleWithLimit(localY, localOut, 4, 4, centerHalfAngle, verticalMaxAngle);
         float snapRot = yEval.StepOffset * 45f;
 
         return new TripleDiscreteEvaluation

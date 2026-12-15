@@ -142,7 +142,23 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     public static bool PCEditingActive => false;
     public static bool VRCardActive { get; private set; }
+    private static FurnitureHandleInteractor _activeLocalInstance;
     public bool IsCardOpen => _cardRoot != null && _cardRoot.activeSelf && (_target != null || _cccColorMode || _pinMode);
+
+    /// <summary>
+    /// Returns true when the given VR select interactor is actively pulling a string or targeting
+    /// a teardrop handle (within direct proximity or direct ray aim), so furniture behind the card
+    /// is not accidentally grabbed instead of the string.
+    /// </summary>
+    public static bool ShouldBlockFurnitureGrab(UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor interactor)
+    {
+        var inst = _activeLocalInstance;
+        if (inst == null || !inst.IsCardOpen) return false;
+        if (inst._rightInteractor != null && interactor != null && !ReferenceEquals(interactor, inst._rightInteractor))
+            return false;
+        if (inst._pulling) return true;
+        return inst.TryFindTargetTearSlot(out _);
+    }
 
     private const int IterationCount = 12;
     private const int MaxTearSlots = 4;
@@ -158,7 +174,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private int _cycleDeltaPending;
     private ScenePinTool _scenePinTool;
     private bool _gripHeld;
-    private int _gripPressFrame = -1;
+    private bool _gripPressPending;
     private bool _rightWasEnabled;
     private bool _rightSuppressed;
 
@@ -224,6 +240,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private Vector3 _cardGlideTargetPos;
     private float _cardGlideElapsed;
     private Vector3 _activeAnchorTargetWorld;
+    private float _recededEvalOffset;
     private float _preGrabSize = 1f;
     private Vector3 _preGrabDir = Vector3.back;
     private float _appliedSpawnForward;
@@ -466,12 +483,13 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private void OnGripPressed(UnityEngine.InputSystem.InputAction.CallbackContext ctx)
     {
         _gripHeld = true;
-        if (IsCardOpen) _gripPressFrame = Time.frameCount;
+        if (IsCardOpen) _gripPressPending = true;
     }
 
     private void OnGripReleased(UnityEngine.InputSystem.InputAction.CallbackContext ctx)
     {
         _gripHeld = false;
+        _gripPressPending = false;
         if (_pulling) EndPull(commit: true);
     }
 
@@ -505,10 +523,12 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         if (!IsCardOpen)
         {
             VRCardActive = false;
+            if (_activeLocalInstance == this) _activeLocalInstance = null;
             _cycleDeltaPending = 0;
             return;
         }
         VRCardActive = true;
+        _activeLocalInstance = this;
 
         // 2. Auto-close if target despawned or VR player walked away
         if (_pinMode)
@@ -575,10 +595,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         else if (_pinMode) UpdatePinIdleVisuals();
         else UpdateIdleVisuals();
 
-        // 7. Deferred Grip pickup check
-        if (_gripPressFrame >= 0 && Time.frameCount > _gripPressFrame)
+        // 7. Immediate Grip pickup check (NetworkGrabbable yields when hand/ray targets a teardrop)
+        if (_gripPressPending)
         {
-            _gripPressFrame = -1;
+            _gripPressPending = false;
             TryBeginPull();
         }
     }
@@ -696,9 +716,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         _pulling = false;
         _activeSlotIndex = -1;
         _cancelArmed = false;
-        _gripPressFrame = -1;
+        _gripPressPending = false;
         _cardReceded = false;
         _cardGliding = false;
+        _recededEvalOffset = 0f;
 
         Vector3 toHead = _camera.transform.position - pinTarget.Record.Position;
         toHead.y = 0f;
@@ -771,14 +792,16 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         _pulling = false;
         _activeSlotIndex = -1;
         _cancelArmed = false;
-        _gripPressFrame = -1;
+        _gripPressPending = false;
         _cardReceded = false;
         _cardGliding = false;
+        _recededEvalOffset = 0f;
         _liveHue = _savedHue;
         _liveSat = _savedSat;
         _liveLum = _savedLum;
 
         EnsureWidgetBuilt();
+        EnsureLengthPoolSize(2);
         EnsureArcPools();
 
         PositionCardInFrontOfHead(aimRay);
@@ -828,6 +851,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         _widgetRoot.SetActive(true);
         _cardRoot.SetActive(true);
         VRCardActive = true;
+        _activeLocalInstance = this;
     }
 
     private void ApplyCardSpawnPose()
@@ -911,9 +935,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         _pulling = false;
         _activeSlotIndex = -1;
         _cancelArmed = false;
-        _gripPressFrame = -1;
+        _gripPressPending = false;
         _cardReceded = false;
         _cardGliding = false;
+        _recededEvalOffset = 0f;
 
         EnsureWidgetBuilt();
         PositionCardInFrontOfHead(aimRay);
@@ -942,10 +967,12 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         _optTint = null;
         _optModelName = null;
         _optSize = null;
-        _gripPressFrame = -1;
+        _gripPressPending = false;
         _cardReceded = false;
         _cardGliding = false;
+        _recededEvalOffset = 0f;
         VRCardActive = false;
+        if (_activeLocalInstance == this) _activeLocalInstance = null;
         RestoreRightInteractor();
         if (_widgetRoot != null) _widgetRoot.SetActive(false);
     }
@@ -975,6 +1002,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
         if (_cardReceded)
         {
+            _recededEvalOffset = 0f;
             if (smoothReturnIfReceded) StartCardGlide(_cardSpawnPos, recededAfter: false);
             else { _cardRoot.transform.position = _cardSpawnPos; _cardReceded = false; _cardGliding = false; }
         }
@@ -1117,16 +1145,26 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     // GRAB, GLIDE & SINGLE-PULL DISPATCH
     // -------------------------------------------------------------------------
 
-    private void TryBeginPull()
+    private bool TryFindTargetTearSlot(out int pickedSlot)
     {
-        if (!IsCardOpen || IsInteractorBusy()) return;
-        if (_pinMode && (_pinCommitWaiting || (_pinPrefabs.Count == 0 && _pinCategories.Count == 0))) return;
+        pickedSlot = -1;
+        if (!IsCardOpen || _rightHand == null) return false;
+        if (_pinMode && (_pinCommitWaiting || (_pinPrefabs.Count == 0 && _pinCategories.Count == 0))) return false;
 
-        int pickedSlot = -1;
         float bestDist = _directGrabRadius;
         for (int i = 0; i < _activeSlotCount; i++)
         {
             var slot = _slots[i];
+            if (slot.TeardropTransform == null || !slot.TeardropTransform.gameObject.activeInHierarchy) continue;
+            if (!PullStringEvaluator.IsHandWithinTearProximity(
+                _rightHand.position,
+                slot.TeardropTransform.position,
+                slot.TeardropTransform.forward,
+                FurnitureHandleMeshes.TeardropLength,
+                bestDist))
+            {
+                continue;
+            }
             Vector3 center = slot.TeardropTransform.position + slot.TeardropTransform.forward * (FurnitureHandleMeshes.TeardropLength * 0.55f);
             float d = Mathf.Min(Vector3.Distance(_rightHand.position, center), Vector3.Distance(_rightHand.position, slot.TeardropTransform.position));
             if (d <= bestDist)
@@ -1150,7 +1188,13 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             }
         }
 
-        if (pickedSlot < 0) return;
+        return pickedSlot >= 0;
+    }
+
+    private void TryBeginPull()
+    {
+        if (!IsCardOpen || IsInteractorBusy()) return;
+        if (!TryFindTargetTearSlot(out int pickedSlot)) return;
 
         if (!_cccColorMode && !_pinMode)
         {
@@ -1189,10 +1233,25 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             _liveHue = _savedHue;
             _liveSat = _savedSat;
             _liveLum = _savedLum;
+            float xLim = Mathf.Clamp(_horizontalMaxAngle, 15f, 90f);
+            float yLim = Mathf.Clamp(_verticalMaxAngle, 15f, 90f);
+            _lastXContinuousEval = new ContinuousAngleEvaluation
+            {
+                AngleDegrees = Mathf.Lerp(90f - xLim, 90f + xLim, Mathf.Clamp01(_savedHue / 360f)),
+                IsCenterKeep = false,
+                Value = _savedHue
+            };
+            _lastYCccEval = new ContinuousAngleEvaluation
+            {
+                AngleDegrees = Mathf.Lerp(90f - yLim, 90f + yLim, Mathf.Clamp01(_savedLum)),
+                IsCenterKeep = false,
+                Value = _savedLum
+            };
             if (!_cardReceded)
             {
                 float initDist = PullStringEvaluator.ValueToDistance(_preGrabSat, _minContinuousPullDistance, _maxContinuousPullDistance, 0f, 1f);
                 float recedeDist = ComputeContinuousCardRecede(initDist);
+                _recededEvalOffset = PullStringEvaluator.ComputeRecededEvalOffset(initDist, recedeDist);
                 Vector3 recedeOffset = _cardRoot.transform.forward * recedeDist;
                 StartCardGlide(_cardSpawnPos + recedeOffset, recededAfter: recedeDist > 0.002f);
                 Vector3 spawnAnchorWorld = _cardRoot.transform.TransformPoint(activeSlot.AnchorTransform.localPosition);
@@ -1201,10 +1260,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             }
             else
             {
-                float initDist = PullStringEvaluator.ValueToDistance(_preGrabSat, _minContinuousPullDistance, _maxContinuousPullDistance, 0f, 1f);
-                float recedeDist = Vector3.Distance(_cardGlideTargetPos, _cardSpawnPos);
                 Vector3 visualAnchorTarget = _cardGlideTargetPos + (_cardRoot.transform.rotation * activeSlot.AnchorTransform.localPosition);
-                _activeAnchorTargetWorld = visualAnchorTarget + _cardRoot.transform.forward * Mathf.Max(0f, initDist - recedeDist);
+                _activeAnchorTargetWorld = visualAnchorTarget + _cardRoot.transform.forward * _recededEvalOffset;
                 Vector3 toTear = activeSlot.TeardropTransform.position - _activeAnchorTargetWorld;
                 _preGrabDir = toTear.sqrMagnitude > 0.0004f ? toTear.normalized : cardOutward;
             }
@@ -1216,6 +1273,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         {
             if (_cardReceded)
             {
+                _recededEvalOffset = 0f;
                 for (int i = 0; i < _activeSlotCount; i++) _slots[i].IsSuspended = false;
                 StartCardGlide(_cardSpawnPos, recededAfter: false);
             }
@@ -1240,6 +1298,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                     _preGrabSize, _minContinuousPullDistance, _maxContinuousPullDistance,
                     NetworkFurnitureCustomizer.MinSize, NetworkFurnitureCustomizer.MaxSize);
                 float recedeDist = ComputeContinuousCardRecede(initDist);
+                _recededEvalOffset = PullStringEvaluator.ComputeRecededEvalOffset(initDist, recedeDist);
                 Vector3 recedeOffset = _cardRoot.transform.forward * recedeDist;
                 StartCardGlide(_cardSpawnPos + recedeOffset, recededAfter: recedeDist > 0.002f);
                 Vector3 spawnAnchorWorld = _cardRoot.transform.TransformPoint(activeSlot.AnchorTransform.localPosition);
@@ -1248,12 +1307,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             }
             else
             {
-                float initDist = PullStringEvaluator.ValueToDistance(
-                    _preGrabSize, _minContinuousPullDistance, _maxContinuousPullDistance,
-                    NetworkFurnitureCustomizer.MinSize, NetworkFurnitureCustomizer.MaxSize);
-                float recedeDist = Vector3.Distance(_cardGlideTargetPos, _cardSpawnPos);
                 Vector3 visualAnchorTarget = _cardGlideTargetPos + (_cardRoot.transform.rotation * activeSlot.AnchorTransform.localPosition);
-                _activeAnchorTargetWorld = visualAnchorTarget + _cardRoot.transform.forward * Mathf.Max(0f, initDist - recedeDist);
+                _activeAnchorTargetWorld = visualAnchorTarget + _cardRoot.transform.forward * _recededEvalOffset;
                 Vector3 toTear = activeSlot.TeardropTransform.position - _activeAnchorTargetWorld;
                 _preGrabDir = toTear.sqrMagnitude > 0.0004f ? toTear.normalized : cardOutward;
             }
@@ -1262,6 +1317,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         {
             if (_cardReceded)
             {
+                _recededEvalOffset = 0f;
                 for (int i = 0; i < _activeSlotCount; i++) _slots[i].IsSuspended = false;
                 StartCardGlide(_cardSpawnPos, recededAfter: false);
             }
@@ -1354,12 +1410,12 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             }
         }
 
-        // --- B. Evaluate X & Y Angular Axes ---
-        bool anglesActive = lengthSelecting && !isInvalid;
-        Vector3 delta = handTargetPos - evalAnchor;
-        float localX = Vector3.Dot(delta, cardRight);
-        float localY = Vector3.Dot(delta, cardUp);
-        float localOut = Vector3.Dot(delta, cardOutward);
+        // --- B. Evaluate X & Y Angular Axes (relative to visualAnchor so angles match drawn arcs 1:1) ---
+        Vector3 angleDelta = handTargetPos - visualAnchor;
+        float localX = Vector3.Dot(angleDelta, cardRight);
+        float localY = Vector3.Dot(angleDelta, cardUp);
+        float localOut = Vector3.Dot(angleDelta, cardOutward);
+        bool anglesActive = lengthSelecting && !isInvalid && (!spec.IsContinuousLength || localOut >= 0.01f);
 
         _lastXDiscreteEval = new AngularSliceEvaluation { AngleDegrees = 90f, IsCenterKeep = true, StepOffset = 0 };
         _lastXContinuousEval = new ContinuousAngleEvaluation { AngleDegrees = 90f, IsCenterKeep = true, Value = 0f };
@@ -1367,7 +1423,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
         if (anglesActive)
         {
-            Vector3 pullDir3D = delta.sqrMagnitude > 0.0004f ? delta.normalized : cardOutward;
+            Vector3 pullDir3D = angleDelta.sqrMagnitude > 0.0004f ? angleDelta.normalized : cardOutward;
             Vector3 projectedTilt = Vector3.ProjectOnPlane(pullDir3D, cardOutward);
             _coneTiltAxis = projectedTilt.sqrMagnitude > 0.0004f ? projectedTilt.normalized : cardRight;
 
@@ -1432,7 +1488,11 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         Vector3 pullDir = showString ? stringVec / stringLen : cardOutward;
         if (spec.IsContinuousLength)
         {
-            HideLengthDiscreteMarkers();
+            UpdateLengthContinuousMarkers(
+                evalAnchor, visualAnchor, cardOutward, pullDir,
+                _lastContinuousLenEval.BoundState, showString, lengthRed,
+                "MIN " + NetworkFurnitureCustomizer.MinSize.ToString("0.0") + "x",
+                "MAX " + NetworkFurnitureCustomizer.MaxSize.ToString("0.0") + "x");
             UpdateContinuousFloatingLabel(visualAnchor, pullDir, stringLen,
                 _lastContinuousLenEval.BoundState, _liveAppliedSize, _cancelArmed, _sizeBlocked, activePull: true);
         }
@@ -1660,6 +1720,15 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                     step => spec.XAxis == AxisBinding.DiscreteModelCone
                         ? ShortenLabel(_coneModels[step - 1].DisplayName, 11)
                         : NetworkFurnitureCustomizer.TintNames[_coneTints[step - 1]]);
+
+                if (_xArcPointerBead != null)
+                {
+                    Vector3 pointerDir = PullStringEvaluator.DirectionFromAxisAngle(90f + _lastXDiscreteEval.AngleDegrees, planeAxis, cardOutward);
+                    _xArcPointerBead.SetActive(true);
+                    _xArcPointerBead.transform.position = anchorPos + pointerDir * radius;
+                    _xArcPointerBead.transform.localScale = Vector3.one * 1.15f;
+                    SetRendererColor(_xArcPointerBeadRenderer, xRed ? StringRedColor : xColor, 0.50f);
+                }
             }
             else
             {
@@ -1693,6 +1762,15 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                     step => AxisStepLabel(spec.XAxis, step),
                     labelRadialExtra: 0.045f, labelPerpOffset: -0.018f,
                     maxHalfAngle: _horizontalMaxAngle);
+
+                if (_xArcPointerBead != null)
+                {
+                    Vector3 pointerDir = PullStringEvaluator.DirectionFromAxisAngle(_lastXDiscreteEval.AngleDegrees, cardRight, cardOutward);
+                    _xArcPointerBead.SetActive(true);
+                    _xArcPointerBead.transform.position = anchorPos + pointerDir * radius;
+                    _xArcPointerBead.transform.localScale = Vector3.one * 1.15f;
+                    SetRendererColor(_xArcPointerBeadRenderer, xRed ? StringRedColor : xColor, 0.50f);
+                }
             }
             else
             {
@@ -1723,6 +1801,15 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
                     step => AxisStepLabel(spec.YAxis, step),
                     labelRadialExtra: 0.042f, labelPerpOffset: 0.028f,
                     maxHalfAngle: _verticalMaxAngle);
+
+                if (_yArcPointerBead != null)
+                {
+                    Vector3 pointerDir = PullStringEvaluator.DirectionFromAxisAngle(_lastYDiscreteEval.AngleDegrees, cardUp, cardOutward);
+                    _yArcPointerBead.SetActive(true);
+                    _yArcPointerBead.transform.position = anchorPos + pointerDir * radius;
+                    _yArcPointerBead.transform.localScale = Vector3.one * 1.15f;
+                    SetRendererColor(_yArcPointerBeadRenderer, yRed ? StringRedColor : yColor, 0.50f);
+                }
             }
             else
             {
@@ -2092,6 +2179,82 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         }
     }
 
+    private void UpdateLengthContinuousMarkers(
+        Vector3 evalAnchor, Vector3 visualAnchor, Vector3 cardOutward, Vector3 pullDir,
+        PullBoundState boundState, bool showMarkers, bool isRed,
+        string minText, string maxText)
+    {
+        EnsureLengthPoolSize(2);
+        for (int i = 0; i < _lengthSpheres.Count; i++)
+        {
+            _lengthSpheres[i].SetActive(false);
+            if (i >= 2 || !showMarkers)
+            {
+                _lengthTicks[i].enabled = false;
+                _lengthLabels[i].gameObject.SetActive(false);
+            }
+        }
+        if (!showMarkers) return;
+
+        Vector3 headPos = _camera.transform.position;
+        Vector3 labelUp = Vector3.ProjectOnPlane(Vector3.up, pullDir);
+        if (labelUp.sqrMagnitude < 0.001f) labelUp = _cardRoot.transform.up;
+        labelUp.Normalize();
+        Vector3 tickPerp = Vector3.Cross(pullDir, labelUp);
+        if (tickPerp.sqrMagnitude < 0.001f) tickPerp = _cardRoot.transform.right;
+        tickPerp.Normalize();
+
+        float minDist = Mathf.Max(0.01f, _minContinuousPullDistance);
+        float maxDist = Mathf.Max(minDist + 0.01f, _maxContinuousPullDistance);
+        Vector3 anchorOffset = visualAnchor - evalAnchor;
+        float b = Vector3.Dot(anchorOffset, pullDir);
+        float offsetSqr = anchorOffset.sqrMagnitude;
+
+        float[] dists = { minDist, maxDist };
+        string[] texts = { minText, maxText };
+        bool[] atBound = { boundState == PullBoundState.BelowMin, boundState == PullBoundState.AboveMax };
+
+        for (int i = 0; i < 2; i++)
+        {
+            float d = dists[i];
+            float disc = b * b - (offsetSqr - d * d);
+            float alongVisualRay = disc >= 0f ? (-b + Mathf.Sqrt(disc)) : -1f;
+            Vector3 tickPos = visualAnchor + pullDir * alongVisualRay;
+            bool inFrontOfCard = alongVisualRay > 0.005f && Vector3.Dot(tickPos - visualAnchor, cardOutward) > 0.005f;
+
+            var tick = _lengthTicks[i];
+            var label = _lengthLabels[i];
+            if (!inFrontOfCard)
+            {
+                tick.enabled = false;
+                label.gameObject.SetActive(false);
+                continue;
+            }
+
+            bool hitBound = atBound[i];
+            Color markerColor = isRed ? StringRedColor
+                : hitBound ? TeardropBoundColor
+                : GetPreferredKnobColor(XArcColor);
+
+            tick.enabled = true;
+            tick.SetPosition(0, tickPos - tickPerp * _protractorMajorTickHalfLength);
+            tick.SetPosition(1, tickPos + tickPerp * _protractorMajorTickHalfLength);
+            tick.widthMultiplier = hitBound ? 0.0046f : 0.0034f;
+            SetRendererColor(tick, markerColor);
+
+            Vector3 labelPos = tickPos - labelUp * 0.032f;
+            label.gameObject.SetActive(true);
+            label.transform.position = labelPos;
+            FaceHead(label.transform, labelPos, headPos);
+            label.text = texts[i];
+            label.fontSize = hitBound && !isRed ? 0.175f : 0.145f;
+            label.color = isRed ? new Color(1f, 0.35f, 0.35f, 0.95f)
+                : hitBound ? new Color(1f, 0.92f, 0.42f, 1f)
+                : new Color(0.92f, 0.95f, 1f, 0.85f);
+            UpdateLabelPill(label, isRed ? LabelPillRedBg : (hitBound ? LabelPillActiveBg : LabelPillNormalBg));
+        }
+    }
+
     private void UpdateContinuousFloatingLabel(
         Vector3 anchorPos, Vector3 dir, float length,
         PullBoundState boundState, float value, bool cancelling, bool blocked, bool activePull)
@@ -2356,17 +2519,19 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
             evalAnchor, cardOutward, handTargetPos,
             _minContinuousPullDistance, _maxContinuousPullDistance, 0f, 1f);
 
-        Vector3 delta = handTargetPos - evalAnchor;
-        float localX = Vector3.Dot(delta, cardRight);
-        float localY = Vector3.Dot(delta, cardUp);
-        float localOut = Vector3.Dot(delta, cardOutward);
+        Vector3 angleDelta = handTargetPos - visualAnchor;
+        float localX = Vector3.Dot(angleDelta, cardRight);
+        float localY = Vector3.Dot(angleDelta, cardUp);
+        float localOut = Vector3.Dot(angleDelta, cardOutward);
 
-        _lastXContinuousEval = PullStringEvaluator.EvaluateContinuousAxisAngleDirectWithLimit(localX, localOut, 0f, 360f, _horizontalMaxAngle);
-        _lastYCccEval = PullStringEvaluator.EvaluateContinuousAxisAngleDirectWithLimit(localY, localOut, 0f, 1f, _verticalMaxAngle);
-
-        _liveHue = _lastXContinuousEval.Value;
+        if (localOut >= 0.01f)
+        {
+            _lastXContinuousEval = PullStringEvaluator.EvaluateContinuousAxisAngleDirectWithLimit(localX, localOut, 0f, 360f, _horizontalMaxAngle);
+            _lastYCccEval = PullStringEvaluator.EvaluateContinuousAxisAngleDirectWithLimit(localY, localOut, 0f, 1f, _verticalMaxAngle);
+            _liveHue = _lastXContinuousEval.Value;
+            _liveLum = _lastYCccEval.Value;
+        }
         _liveSat = _lastContinuousLenEval.Value;
-        _liveLum = _lastYCccEval.Value;
 
         Color displayColor = _cancelArmed
             ? PullStringEvaluator.HslToRgb(_savedHue, _savedSat, _savedLum)
@@ -2390,7 +2555,10 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         bool showString = stringLen > 0.005f;
         SetPullStringVisual(visualAnchor, visualTipPos, stringLen, cccKnobColor, showString);
 
-        HideLengthDiscreteMarkers();
+        UpdateLengthContinuousMarkers(
+            evalAnchor, visualAnchor, cardOutward, pullDir,
+            _lastContinuousLenEval.BoundState, showString, _cancelArmed,
+            "MIN 0%", "MAX 100%");
 
         UpdateCCCSaturationLabel(visualAnchor, pullDir, stringLen, _lastContinuousLenEval.BoundState, _liveSat, _cancelArmed);
         UpdateCCCRadialArcs(visualAnchor, cardRight, cardUp, cardOutward, _fixedArcRadius, showString, pureHueColor, _cancelArmed);

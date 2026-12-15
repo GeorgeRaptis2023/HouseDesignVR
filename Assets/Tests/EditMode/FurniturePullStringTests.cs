@@ -270,7 +270,7 @@ public class FurniturePullStringTests
 
         // DualCardMesh & PlusCardMesh geometry checks
         var meshesType = FindType("FurnitureHandleMeshes");
-        var dual = (Mesh)meshesType.GetMethod("CreateBusinessCardMesh").Invoke(null, new object[] { 0.42f, 0.16f, 0.010f, 0.003f });
+        var dual = (Mesh)meshesType.GetMethod("CreateBusinessCardMesh").Invoke(null, new object[] { 0.42f, 0.16f, 0.010f, 0.003f, 0.016f, 6 });
         var plus = (Mesh)meshesType.GetMethod("CreatePlusCardMesh").Invoke(null, new object[] { 0.38f, 0.34f, 0.156f, 0.148f, 0.010f });
         try
         {
@@ -381,7 +381,7 @@ public class FurniturePullStringTests
     {
         var meshesType = FindType("FurnitureHandleMeshes");
 
-        var card = (Mesh)meshesType.GetMethod("CreateBusinessCardMesh").Invoke(null, new object[] { 0.28f, 0.16f, 0.010f, 0.003f });
+        var card = (Mesh)meshesType.GetMethod("CreateBusinessCardMesh").Invoke(null, new object[] { 0.28f, 0.16f, 0.010f, 0.003f, 0.016f, 6 });
         var drop = (Mesh)meshesType.GetMethod("CreateTeardropMesh").Invoke(null, new object[] { 0.085f, 0.028f, 24, 20 });
         var sphere = (Mesh)meshesType.GetMethod("CreateSphereMesh").Invoke(null, new object[] { 0.009f, 14, 10 });
         var pad = (Mesh)meshesType.GetMethod("CreateAnchorPadMesh").Invoke(null, new object[] { 0.022f, 0.003f, 20 });
@@ -695,5 +695,98 @@ public class FurniturePullStringTests
         object h150 = directLimit.Invoke(null, new object[] { Vector3.Dot(dir150, Vector3.right), Vector3.Dot(dir150, Vector3.back), 0f, 360f, 60f });
         Assert.AreEqual(0f, (float)contVal.GetValue(h30), 0.5f);
         Assert.AreEqual(360f, (float)contVal.GetValue(h150), 0.5f);
+    }
+
+    [Test]
+    public void TripleDiscreteWithCustomLimitsEvaluatesAllThreeAxes()
+    {
+        var evaluator = FindType("PullStringEvaluator");
+        var tripleWithLimits = evaluator.GetMethod("EvaluateTripleDiscretePullWithLimits", BindingFlags.Public | BindingFlags.Static);
+        var dirMethod = evaluator.GetMethod("DirectionFromAxisAngle", BindingFlags.Public | BindingFlags.Static);
+        Assert.IsNotNull(tripleWithLimits);
+
+        var tripleType = FindType("TripleDiscreteEvaluation");
+        var lengthField = tripleType.GetField("Length");
+        var xField = tripleType.GetField("HorizontalX");
+        var yField = tripleType.GetField("VerticalY");
+        var rotField = tripleType.GetField("SnapRotationDegrees");
+        var activeField = FindType("PullEvaluation").GetField("ActiveRegion");
+        var stepField = FindType("AngularSliceEvaluation").GetField("StepOffset");
+
+        // Horizontal limit 55° ([35°..145°]), Vertical limit 50° ([40°..140°])
+        // Pulling to 145° right and 40° down at 0.27m hits Length region 2, max X (+3), and min Y (-4 -> -180°)
+        Vector3 dirX = (Vector3)dirMethod.Invoke(null, new object[] { 145f, Vector3.right, Vector3.back });
+        Vector3 dirY = (Vector3)dirMethod.Invoke(null, new object[] { 40f, Vector3.up, Vector3.back });
+        float outMag = 0.20f;
+        Vector3 combined = Vector3.back * outMag
+            + Vector3.right * (outMag * (dirX.x / Mathf.Max(0.001f, -dirX.z)))
+            + Vector3.up * (outMag * (dirY.y / Mathf.Max(0.001f, -dirY.z)));
+
+        object res = tripleWithLimits.Invoke(null, new object[]
+        {
+            Vector3.zero, Vector3.right, Vector3.up, Vector3.back, combined,
+            0.08f, 0.085f, 4, 3, 3, 20f, 0.025f, 55f, 50f
+        });
+
+        Assert.GreaterOrEqual((int)activeField.GetValue(lengthField.GetValue(res)), 2);
+        Assert.AreEqual(3, (int)stepField.GetValue(xField.GetValue(res)));
+        Assert.AreEqual(-4, (int)stepField.GetValue(yField.GetValue(res)));
+        Assert.AreEqual(-180f, (float)rotField.GetValue(res), 0.001f);
+    }
+
+    [Test]
+    public void ContinuousRecededOffsetPreventsValueJumpOnRegrab()
+    {
+        var evaluator = FindType("PullStringEvaluator");
+        var toDist = evaluator.GetMethod("ValueToDistance", BindingFlags.Public | BindingFlags.Static);
+        var evalCont = evaluator.GetMethod("EvaluateContinuousPull", BindingFlags.Public | BindingFlags.Static);
+        var offsetMethod = evaluator.GetMethod("ComputeRecededEvalOffset", BindingFlags.Public | BindingFlags.Static);
+        Assert.IsNotNull(offsetMethod);
+
+        var valField = FindType("ContinuousPullEvaluation").GetField("Value");
+        float minD = 0.10f, maxD = 1.05f, minV = 0.5f, maxV = 2.0f;
+        Vector3 spawnAnchor = Vector3.zero;
+        Vector3 cardForward = Vector3.forward;
+        Vector3 cardOutward = Vector3.back;
+
+        foreach (float recedeMult in new[] { 1.0f, 0.5f, 0.0f })
+        {
+            // Initial grab at 1.0x
+            float initDist = (float)toDist.Invoke(null, new object[] { 1.0f, minD, maxD, minV, maxV });
+            float recedeDist = initDist * recedeMult;
+            float recededOffset = (float)offsetMethod.Invoke(null, new object[] { initDist, recedeDist });
+            Vector3 visualAnchor = spawnAnchor + cardForward * recedeDist;
+            Vector3 evalAnchor1 = spawnAnchor + cardForward * initDist;
+
+            // User pulls to 1.5x and releases; teardrop suspends at finalPos
+            float dist15 = (float)toDist.Invoke(null, new object[] { 1.5f, minD, maxD, minV, maxV });
+            Vector3 finalPos = evalAnchor1 + cardOutward * dist15;
+
+            // Re-grab: reconstruct evalAnchor from visualAnchor + cardForward * recededOffset -> must still read 1.5x!
+            Vector3 evalAnchor2 = visualAnchor + cardForward * recededOffset;
+            object regrabEval = evalCont.Invoke(null, new object[] { evalAnchor2, cardOutward, finalPos, minD, maxD, minV, maxV });
+            Assert.AreEqual(1.5f, (float)valField.GetValue(regrabEval), 0.002f, "Re-grab jumped with recedeMult=" + recedeMult);
+        }
+    }
+
+    [Test]
+    public void HandProximityToTeardropGatesGrabPriority()
+    {
+        var evaluator = FindType("PullStringEvaluator");
+        var proxMethod = evaluator.GetMethod("IsHandWithinTearProximity", BindingFlags.Public | BindingFlags.Static);
+        Assert.IsNotNull(proxMethod);
+
+        Vector3 tip = new Vector3(0f, 1.2f, 0.4f);
+        Vector3 fwd = Vector3.back;
+        float tearLen = 0.085f;
+        float radius = 0.14f;
+
+        // Near teardrop tip or bulb -> true (blocks furniture grab behind tear)
+        Assert.IsTrue((bool)proxMethod.Invoke(null, new object[] { tip + Vector3.right * 0.08f, tip, fwd, tearLen, radius }));
+        Assert.IsTrue((bool)proxMethod.Invoke(null, new object[] { tip + fwd * (tearLen * 0.55f) + Vector3.up * 0.10f, tip, fwd, tearLen, radius }));
+
+        // Away from teardrop (e.g. reaching for furniture to the side) -> false (allows furniture grab)
+        Assert.IsFalse((bool)proxMethod.Invoke(null, new object[] { tip + Vector3.right * 0.35f, tip, fwd, tearLen, radius }));
+        Assert.IsFalse((bool)proxMethod.Invoke(null, new object[] { tip + Vector3.up * 0.25f, tip, fwd, tearLen, radius }));
     }
 }
