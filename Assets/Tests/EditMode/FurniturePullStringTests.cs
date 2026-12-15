@@ -789,4 +789,38 @@ public class FurniturePullStringTests
         Assert.IsFalse((bool)proxMethod.Invoke(null, new object[] { tip + Vector3.right * 0.35f, tip, fwd, tearLen, radius }));
         Assert.IsFalse((bool)proxMethod.Invoke(null, new object[] { tip + Vector3.up * 0.25f, tip, fwd, tearLen, radius }));
     }
+
+    [Test]
+    public void CardSpawnYawOrbitsAroundPlayerAndFacesHead()
+    {
+        var evaluator = FindType("PullStringEvaluator");
+        var poseMethod = evaluator.GetMethod("ComputeCardSpawnPose", BindingFlags.Public | BindingFlags.Static);
+        Assert.IsNotNull(poseMethod);
+
+        Vector3 headPos = new Vector3(1f, 1.6f, 2f);
+        Vector3 aimForward = Vector3.forward;
+        float dist = 0.40f;
+        float below = 0.35f;
+
+        // Default +45° orbits 45° to the right around the head and keeps card front (-Z) facing the head
+        Pose rightPose = (Pose)poseMethod.Invoke(null, new object[] { headPos, aimForward, dist, below, 45f, 0f, false, 35f });
+        Vector3 flatDelta = Vector3.ProjectOnPlane(rightPose.position - headPos, Vector3.up);
+        Assert.AreEqual(dist, flatDelta.magnitude, 0.0005f);
+        Assert.AreEqual(dist * Mathf.Sin(45f * Mathf.Deg2Rad), flatDelta.x, 0.0005f);
+        Assert.AreEqual(dist * Mathf.Cos(45f * Mathf.Deg2Rad), flatDelta.z, 0.0005f);
+        Assert.AreEqual(headPos.y - below, rightPose.position.y, 0.0005f);
+        Vector3 cardFrontToHead = (headPos - rightPose.position).normalized;
+        Assert.Greater(Vector3.Dot(-rightPose.forward, cardFrontToHead), 0.999f);
+
+        // -45° orbits 45° to the left
+        Pose leftPose = (Pose)poseMethod.Invoke(null, new object[] { headPos, aimForward, dist, below, -45f, 0f, false, 35f });
+        Vector3 leftFlat = Vector3.ProjectOnPlane(leftPose.position - headPos, Vector3.up);
+        Assert.AreEqual(-dist * Mathf.Sin(45f * Mathf.Deg2Rad), leftFlat.x, 0.0005f);
+        Assert.AreEqual(dist * Mathf.Cos(45f * Mathf.Deg2Rad), leftFlat.z, 0.0005f);
+
+        // Fixed pitch also rotates card yaw to face back toward player at +45°
+        Pose fixedPose = (Pose)poseMethod.Invoke(null, new object[] { headPos, aimForward, dist, below, 45f, 0f, true, 35f });
+        Vector3 fixedFlatFwd = Vector3.ProjectOnPlane(fixedPose.forward, Vector3.up).normalized;
+        Assert.Greater(Vector3.Dot(fixedFlatFwd, flatDelta.normalized), 0.999f);
+    }
 }

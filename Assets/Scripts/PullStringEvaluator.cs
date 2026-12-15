@@ -777,4 +777,50 @@ public static class PullStringEvaluator
             default: return 0; // Original (center keep)
         }
     }
+
+    /// <summary>
+    /// Computes the world-space spawn position and rotation for the VR customization card around the player's head.
+    /// <paramref name="yawAngleOffsetDegrees"/> orbits the card horizontally around the head relative to
+    /// <paramref name="flatForward"/> (+45° = 45° to the right, -45° = 45° to the left) while keeping the
+    /// card's front face (-Z) oriented back toward the player.
+    /// </summary>
+    public static Pose ComputeCardSpawnPose(
+        Vector3 headPos,
+        Vector3 flatForward,
+        float forwardDistance,
+        float heightBelowHead,
+        float yawAngleOffsetDegrees,
+        float pitchAngleOffsetDegrees,
+        bool useFixedPitch,
+        float fixedPitchAngleDegrees)
+    {
+        Vector3 baseDir = Vector3.ProjectOnPlane(flatForward, Vector3.up);
+        if (baseDir.sqrMagnitude < 0.0001f) baseDir = Vector3.forward;
+        baseDir.Normalize();
+
+        Vector3 spawnDir = Mathf.Abs(yawAngleOffsetDegrees) > 0.001f
+            ? (Quaternion.AngleAxis(yawAngleOffsetDegrees, Vector3.up) * baseDir).normalized
+            : baseDir;
+
+        Vector3 cardPos = headPos + spawnDir * forwardDistance + Vector3.down * heightBelowHead;
+
+        Quaternion flatYaw = Quaternion.LookRotation(spawnDir, Vector3.up);
+        Quaternion cardRot;
+        if (useFixedPitch)
+        {
+            cardRot = flatYaw * Quaternion.Euler(fixedPitchAngleDegrees, 0f, 0f);
+        }
+        else
+        {
+            Vector3 headToCard = cardPos - headPos;
+            Quaternion baseRot = headToCard.sqrMagnitude > 0.0001f
+                ? Quaternion.LookRotation(headToCard.normalized, Vector3.up)
+                : flatYaw;
+            cardRot = Mathf.Abs(pitchAngleOffsetDegrees) > 0.001f
+                ? baseRot * Quaternion.Euler(pitchAngleOffsetDegrees, 0f, 0f)
+                : baseRot;
+        }
+
+        return new Pose(cardPos, cardRot);
+    }
 }

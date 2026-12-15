@@ -87,6 +87,8 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private float _spawnForwardDistance = 0.40f;
     [SerializeField, Range(-0.30f, 0.80f), Tooltip("Vertical distance (m) below the head where the card spawns (negative = above eye level).")]
     private float _spawnHeightBelowHead = 0.35f;
+    [SerializeField, Range(-90f, 90f), Tooltip("Horizontal angle (degrees) around the player's head where the card spawns relative to aim direction (0 = straight ahead, +45 = 45° to the right, -45 = 45° to the left).")]
+    private float _spawnYawAngleOffset = 45f;
     [SerializeField, Range(-60f, 60f), Tooltip("Pitch angle offset (degrees) added to the card's default eye-facing tilt. Positive tilts face upward; negative makes it more vertical.")]
     private float _spawnPitchAngleOffset = 0f;
     [SerializeField, Tooltip("When enabled, ignores automatic eye-facing pitch and uses Fixed Spawn Pitch Angle instead.")]
@@ -245,6 +247,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
     private Vector3 _preGrabDir = Vector3.back;
     private float _appliedSpawnForward;
     private float _appliedSpawnHeight;
+    private float _appliedSpawnYawOffset;
     private float _appliedSpawnPitchOffset;
     private bool _appliedUseFixedPitch;
     private float _appliedFixedPitch;
@@ -856,35 +859,26 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
     private void ApplyCardSpawnPose()
     {
-        Vector3 cardPos = _cardSpawnHeadPos + _cardSpawnFlatForward * _spawnForwardDistance + Vector3.down * _spawnHeightBelowHead;
-        Quaternion cardRot = ComputeCardSpawnRotation(_cardSpawnHeadPos, _cardSpawnFlatForward, cardPos);
+        Pose pose = PullStringEvaluator.ComputeCardSpawnPose(
+            _cardSpawnHeadPos,
+            _cardSpawnFlatForward,
+            _spawnForwardDistance,
+            _spawnHeightBelowHead,
+            _spawnYawAngleOffset,
+            _spawnPitchAngleOffset,
+            _useFixedSpawnPitch,
+            _fixedSpawnPitchAngle);
 
-        _cardSpawnPos = cardPos;
-        _cardGlideTargetPos = cardPos;
-        _cardRoot.transform.SetPositionAndRotation(cardPos, cardRot);
+        _cardSpawnPos = pose.position;
+        _cardGlideTargetPos = pose.position;
+        _cardRoot.transform.SetPositionAndRotation(pose.position, pose.rotation);
 
         _appliedSpawnForward = _spawnForwardDistance;
         _appliedSpawnHeight = _spawnHeightBelowHead;
+        _appliedSpawnYawOffset = _spawnYawAngleOffset;
         _appliedSpawnPitchOffset = _spawnPitchAngleOffset;
         _appliedUseFixedPitch = _useFixedSpawnPitch;
         _appliedFixedPitch = _fixedSpawnPitchAngle;
-    }
-
-    private Quaternion ComputeCardSpawnRotation(Vector3 headPos, Vector3 flatForward, Vector3 cardPos)
-    {
-        Quaternion flatYaw = Quaternion.LookRotation(flatForward, Vector3.up);
-        if (_useFixedSpawnPitch)
-        {
-            return flatYaw * Quaternion.Euler(_fixedSpawnPitchAngle, 0f, 0f);
-        }
-
-        Vector3 headToCard = cardPos - headPos;
-        Quaternion baseRot = headToCard.sqrMagnitude > 0.0001f
-            ? Quaternion.LookRotation(headToCard.normalized, Vector3.up)
-            : flatYaw;
-        return Mathf.Abs(_spawnPitchAngleOffset) > 0.001f
-            ? baseRot * Quaternion.Euler(_spawnPitchAngleOffset, 0f, 0f)
-            : baseRot;
     }
 
     private void RefreshLiveSpawnPoseIfTweaked()
@@ -892,6 +886,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
         if (_pulling || _cardGliding || _cardReceded || _cardRoot == null) return;
         bool changed = !Mathf.Approximately(_appliedSpawnForward, _spawnForwardDistance)
             || !Mathf.Approximately(_appliedSpawnHeight, _spawnHeightBelowHead)
+            || !Mathf.Approximately(_appliedSpawnYawOffset, _spawnYawAngleOffset)
             || !Mathf.Approximately(_appliedSpawnPitchOffset, _spawnPitchAngleOffset)
             || _appliedUseFixedPitch != _useFixedSpawnPitch
             || !Mathf.Approximately(_appliedFixedPitch, _fixedSpawnPitchAngle);
@@ -4194,6 +4189,7 @@ public class FurnitureHandleInteractor : Unity.Netcode.NetworkBehaviour
 
             dst._spawnForwardDistance = _spawnForwardDistance;
             dst._spawnHeightBelowHead = _spawnHeightBelowHead;
+            dst._spawnYawAngleOffset = _spawnYawAngleOffset;
             dst._spawnPitchAngleOffset = _spawnPitchAngleOffset;
             dst._useFixedSpawnPitch = _useFixedSpawnPitch;
             dst._fixedSpawnPitchAngle = _fixedSpawnPitchAngle;
