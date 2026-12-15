@@ -47,12 +47,12 @@ Light:
   m_Type: 2
   m_Color: {r: 1, g: 0.92, b: 0.78, a: 1}
   m_Intensity: 1.5
-  m_Range: 10
+  m_Range: 7
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
-    m_Type: 2
+    m_Type: 0
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
